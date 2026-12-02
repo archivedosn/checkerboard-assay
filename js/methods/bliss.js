@@ -31,7 +31,7 @@
 
   /**
    * Excess over an expected-inhibition model.
-   * expected(EA, EB) -> E_exp. Returns, in fractions (× 100 for percentage points):
+   * expected(EA, EB, r, c) -> E_exp (r, c: matrix indices, for dose-based models such as Loewe). Returns, in fractions (× 100 for percentage points):
    *   { E, excess[r-1][c-1] (combination wells only, r ≥ 1, c ≥ 1), mean,
    *     max3x3, max3x3At: {r, c} (top-left combination-well index of the best window, in matrix coords) | null }
    */
@@ -42,7 +42,7 @@
     for (var r = 1; r < nR; r++) {
       var row = [];
       for (var c = 1; c < nC; c++) {
-        var x = E[r][c] - expected(E[0][c], E[r][0]);
+        var x = E[r][c] - expected(E[0][c], E[r][0], r, c);
         row.push(x); sum += x; n++;
       }
       X.push(row);
@@ -111,6 +111,7 @@
         max3x3PP: { mean: S.mean(maxes), sd: S.sd(maxes) },
         avgExcess: null,
         avgReason: null,
+        significance: null,
       };
       var shapes = results.map(function (r) { return r.excess.length + 'x' + (r.excess[0] || []).length; });
       if (!(poolOpts && poolOpts.sameConcs)) out.avgReason = 'Concentrations differ between plates, so the heatmaps are not averaged.';
@@ -119,8 +120,33 @@
         out.avgExcess = results[0].excess.map(function (row, i) {
           return row.map(function (_, j) { return S.mean(results.map(function (r) { return r.excess[i][j]; })); });
         });
+        out.significance = wellSignificance(results);
       }
       return out;
+    }
+
+    /**
+     * Response-surface style test across replicate plates (Meletiadis et al. 2022; Augostine & Avery 2022):
+     * a well's excess is significant when the 95% t CI of its replicate values excludes 0
+     * (the same as a two-sided one-sample t-test at p < 0.05). ΣSYN / ΣANT sum the mean excess of the
+     * significant positive / negative wells, in percentage points. Needs at least 2 plates.
+     */
+    function wellSignificance(results) {
+      var S = registry.stats;
+      if (results.length < 2) return null;
+      var sumSyn = 0, sumAnt = 0, nSyn = 0, nAnt = 0, nWells = 0;
+      var cells = results[0].excess.map(function (row, i) {
+        return row.map(function (_, j) {
+          var ci = S.ci95(results.map(function (r) { return r.excess[i][j]; }));
+          nWells++;
+          if (!ci) return { sig: 0 };
+          var sig = ci.lo > 0 ? 1 : (ci.hi < 0 ? -1 : 0);
+          if (sig > 0) { sumSyn += ci.mean * 100; nSyn++; }
+          if (sig < 0) { sumAnt += ci.mean * 100; nAnt++; }
+          return { sig: sig, loPP: ci.lo * 100, hiPP: ci.hi * 100 };
+        });
+      });
+      return { cells: cells, sumSynPP: sumSyn, sumAntPP: sumAnt, nSyn: nSyn, nAnt: nAnt, nWells: nWells, n: results.length };
     }
 
     function poolToCSV(p) {
@@ -131,7 +157,12 @@
         [opts.id, 'pooled_max_3x3_pp_mean', p.max3x3PP.mean, '', s],
         [opts.id, 'pooled_max_3x3_pp_sd', p.max3x3PP.sd, '', s],
         [opts.id, 'pooled_n', p.n, '', s],
-      ].map(registry.csvRow).join('\n');
+      ].concat(p.significance ? [
+        [opts.id, 'pooled_sum_SYN_pp', p.significance.sumSynPP, '', s + ';wells with 95% CI > 0'],
+        [opts.id, 'pooled_sum_ANT_pp', p.significance.sumAntPP, '', s + ';wells with 95% CI < 0'],
+        [opts.id, 'pooled_n_sig_syn_wells', p.significance.nSyn, '', s],
+        [opts.id, 'pooled_n_sig_ant_wells', p.significance.nAnt, '', s],
+      ] : []).map(registry.csvRow).join('\n');
     }
 
     return {
@@ -151,6 +182,7 @@
   var mod = makeExcessMethod({ id: 'bliss', label: 'Bliss excess', expected: blissExpected, note: NO_THRESHOLD });
   mod.makeExcessMethod = makeExcessMethod;
   mod.genericExcessAnalysis = excessAnalysis;
+  mod.blissExpected = blissExpected;
   registry.register(mod);
   return mod;
 });

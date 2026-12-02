@@ -86,6 +86,20 @@
     return Math.sqrt(v.reduce(function (s, x) { return s + (x - m) * (x - m); }, 0) / (v.length - 1));
   }
 
+  // Two-sided 95% Student t critical values for df = 1..30; normal value beyond.
+  var T95 = [12.706, 4.303, 3.182, 2.776, 2.571, 2.447, 2.365, 2.306, 2.262, 2.228,
+    2.201, 2.179, 2.160, 2.145, 2.131, 2.120, 2.110, 2.101, 2.093, 2.086,
+    2.080, 2.074, 2.069, 2.064, 2.060, 2.056, 2.052, 2.048, 2.045, 2.042];
+  function t95(df) { return df < 1 ? null : (df <= 30 ? T95[df - 1] : 1.96); }
+
+  /** Mean with a two-sided 95% t confidence interval; null when fewer than 2 finite values. */
+  function ci95(xs) {
+    var v = finite(xs);
+    if (v.length < 2) return null;
+    var m = mean(v), s = sd(v), h = t95(v.length - 1) * s / Math.sqrt(v.length);
+    return { mean: m, sd: s, n: v.length, lo: m - h, hi: m + h, half: h };
+  }
+
   return {
     register: register,
     get: get,
@@ -93,6 +107,6 @@
     loadAll: loadAll,
     CSV_HEADER: CSV_HEADER,
     csvRow: csvRow,
-    stats: { median: median, mean: mean, sd: sd, finite: finite },
+    stats: { median: median, mean: mean, sd: sd, finite: finite, t95: t95, ci95: ci95 },
   };
 });

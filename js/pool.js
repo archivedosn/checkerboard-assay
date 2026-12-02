@@ -72,7 +72,7 @@
   function fmt(x) { return String(+x.toPrecision(3)); }
 
   function autoLabel(pair, layout) {
-    return pair.A.name + ' + ' + pair.B.name + ' · ' + layout.nCols + '×' + layout.nRows +
+    return pair.A.name + ' + ' + pair.B.name + ', ' + layout.nCols + '×' + layout.nRows +
       ' (' + pair.A.name + ' to ' + fmt(layout.A[layout.A.length - 1]) + ' ' + pair.A.unit + ', ' +
       pair.B.name + ' to ' + fmt(layout.B[layout.B.length - 1]) + ' ' + pair.B.unit + ')';
   }

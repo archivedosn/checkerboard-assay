@@ -271,6 +271,27 @@
       classCounts: counts,
       consistency: cls ? cls + ' on ' + agree + ' of ' + results.length + ' plate' + (results.length === 1 ? '' : 's') : null,
       cutoffs: results.map(function (r) { return r ? r.cutoff : null; }),
+      replicateTest: replicateTest(vals, withF.some(function (r) { return r.ficiMin.bound; })),
+    };
+  }
+
+  // Meletiadis et al. 2010 (AAC 54:602): an interaction is called only when the 95% CI of the
+  // replicate FICIs lies wholly outside the additivity range 1-1.25.
+  var ADDITIVE_LO = 1, ADDITIVE_HI = 1.25;
+  var REPLICATE_NOTE = 'Meletiadis et al. 2010: synergy if the 95% CI of the replicate FICIs is wholly below 1, ' +
+    'antagonism if wholly above 1.25, otherwise no interaction shown.';
+
+  /** vals: FICImin of each plate. Returns null with fewer than 2 plates. */
+  function replicateTest(vals, anyBound) {
+    var ci = registry.stats.ci95(vals);
+    if (!ci) return null;
+    var call = ci.hi < ADDITIVE_LO ? 'synergy' : (ci.lo > ADDITIVE_HI ? 'antagonism' : 'no interaction shown');
+    return {
+      mean: ci.mean, sd: ci.sd, n: ci.n, lo: ci.lo, hi: ci.hi,
+      call: call,
+      anyBound: !!anyBound,
+      fewerThan3: ci.n < 3,
+      note: REPLICATE_NOTE + (anyBound ? ' Some FICIs are upper bounds (off-scale MIC), so the true CI may be lower.' : ''),
     };
   }
 
@@ -283,7 +304,13 @@
       ['fici', 'pooled_class', p.class, '', s],
       ['fici', 'pooled_consistency', p.consistency, '', s],
       ['fici', 'pooled_n', p.n, '', s],
-    ].map(registry.csvRow).join('\n');
+    ].concat(p.replicateTest ? [
+      ['fici', 'replicate_FICImin_mean', p.replicateTest.mean, p.replicateTest.anyBound ? 'bound' : '', s],
+      ['fici', 'replicate_FICImin_sd', p.replicateTest.sd, '', s],
+      ['fici', 'replicate_FICImin_ci95_lo', p.replicateTest.lo, '', s],
+      ['fici', 'replicate_FICImin_ci95_hi', p.replicateTest.hi, '', s],
+      ['fici', 'replicate_call_Meletiadis2010', p.replicateTest.call, '', s + ';additive range 1-1.25'],
+    ] : []).map(registry.csvRow).join('\n');
   }
 
   var mod = {
@@ -300,6 +327,7 @@
     mic: mic,
     oddsClass: oddsClass,
     dilutionError: dilutionError,
+    replicateTest: replicateTest,
     timeSensitivityReads: timeSensitivityReads,
     SENSITIVITY_CUTOFFS: SENSITIVITY_CUTOFFS,
     ODDS_NOTE: ODDS_NOTE,

@@ -1,6 +1,6 @@
 # Checkerboard Analysis
 
-A browser tool for two-drug broth-microdilution checkerboard assays read on a Tecan Spark plate reader. Drop in the raw SparkControl `.xlsx` exports and it gives you corrected growth, MIC + FICI (with robustness checks), Bliss excess and HSA excess. You also get heatmaps, pooled repeats, and CSV, SVG and PNG exports.
+A browser tool for two-drug broth-microdilution checkerboard assays read on a Tecan Spark plate reader. Drop in the raw SparkControl `.xlsx` exports and it gives you corrected growth, MIC + FICI (with robustness checks), Bliss, HSA and Loewe excess, and growth-curve areas. You also get heatmaps, pooled repeats, and CSV, SVG and PNG exports.
 
 **Your data stay on your computer.** The page runs entirely in your browser tab. Nothing is uploaded, and nothing is kept after you close the tab except:
 - custom layouts you save (stored in this browser);
@@ -61,16 +61,23 @@ Each method has a card. **Read the warnings box first.** It flags:
   It also lists **near-cut-off wells**. If the class changes across the panel, the result is **not robust**: report it as unresolved, not as synergy.
 - A MIC marked **(bound)** means nothing in that row or column reached the cut-off. The true MIC is above the highest concentration, so the FICI built from it is a bound too.
 
-**Bliss excess and HSA excess**
+**Bliss, HSA and Loewe excess**
 - These are diverging heatmaps of observed minus expected inhibition, in percentage points. Positive means more inhibition than expected; grey is 0.
 - Each card gives the mean excess and the best 3×3 window.
 - No synergy thresholds are applied.
+- **Loewe** (off by default; tick it under *Choose analyses*) fits a Hill curve to each drug alone and shows the fits with a quality check. A drug combined with itself scores 0 under Loewe, but not under Bliss. If a fit is flagged, rely on FICI and Bliss instead.
+
+**Growth-curve AUC** (off by default)
+- Uses every read from t0 to the analysis read, including each kinetic cycle. It shows each well's growth area as a % of the reference, then Bliss excess on those areas. This separates a drug that delays growth from one that has no effect.
+- Needs t0 plus at least two later reads, and warns when there are fewer than 6.
 
 ### 6. Pool repeats
 - Plates with the same drug pair and the same concentration lists group automatically under **Repeat groups** in the sidebar. To group plates by hand, type the same label into **Repeat group** on each of them.
 - Click a group to see one row per plate plus a pooled row:
   - FICI: median FICImin, range, n, and how many plates gave each class;
-  - Bliss/HSA: mean ± SD.
+  - Bliss/HSA/Loewe/AUC: mean ± SD.
+  - **Replicate test on FICImin** (Meletiadis et al. 2010): the 95% CI of the plates' FICImin. Synergy only if the whole CI is below 1, antagonism only if it is above 1.25.
+  - **Significant wells** on the averaged heatmaps: outlined where the 95% CI across plates excludes 0, with ΣSYN / ΣANT totals (Meletiadis et al. 2022).
 - With fewer than 3 plates, the tool says so. Treat the result as preliminary.
 
 ### 7. Export and save
@@ -102,6 +109,8 @@ tests/                node --test suites
 reference_analysis.py Python oracle (source of truth for the numbers)
 ```
 
+Visual style after the [8B electrician website template](https://github.com/8bsite/electrician-website-template) (MIT). The font is [Host Grotesk](https://fonts.google.com/specimen/Host+Grotesk) (SIL OFL 1.1), bundled in `css/fonts/` with its licence, so the page makes no third-party requests.
+
 ### Run the tests
 Needs Node 20 or later.
 
@@ -126,7 +135,7 @@ python3 -m http.server 8765 --bind 127.0.0.1
 Then open http://127.0.0.1:8765. Opening `index.html` directly from disk also works.
 
 ### Add a method
-Add a file in `js/methods/` that calls `CB.methods.register({id, label, requires, defaults, run, toCSV, pool, poolToCSV})`. Then add its `<script>` tag and a renderer in `index.html`. See `js/methods/index.js` and SPEC section 3.2. The planned additions are growth curves and AUC, Loewe and ZIP.
+Add a file in `js/methods/` that calls `CB.methods.register({id, label, requires, defaults, run, toCSV, pool, poolToCSV})`. Then add its `<script>` tag and a renderer in `index.html`. See `js/methods/index.js` and SPEC section 3.2. The planned addition is ZIP.
 
 ### Deployment
 `.github/workflows/pages.yml` runs the tests and publishes **only** `index.html`, `css/` and `js/` to GitHub Pages on every push to `main`.

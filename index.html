@@ -7,40 +7,50 @@
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-  <header class="top">
-    <h1>Checkerboard Analysis</h1>
-    <p class="muted">Files are processed in this browser tab only. Nothing is uploaded.</p>
-    <div class="session-bar">
-      <button type="button" id="session-export" class="secondary">Export session</button>
-      <label class="button-like secondary" id="session-import-label">Import session
-        <input type="file" id="session-import" accept=".json,application/json">
-      </label>
-      <span class="small muted">A session file holds the raw reads, layouts and settings, so you can reopen the analysis later.</span>
+  <header class="hero">
+    <div class="hero-bar">
+      <h1 class="brand">Checkerboard analysis</h1>
+      <div class="session-bar">
+        <button type="button" id="session-export" class="secondary" title="Save the raw reads, layouts and settings to one file so you can reopen the analysis later">Export session</button>
+        <label class="button-like secondary" id="session-import-label" title="Reopen a saved session file">Import session
+          <input type="file" id="session-import" accept=".json,application/json">
+        </label>
+      </div>
     </div>
+    <p class="hero-note">For two-drug checkerboard plates read on a Tecan Spark. Gives MICs, FICI, Bliss, HSA and Loewe excess and growth-curve areas. Files are read in this browser tab and never uploaded.</p>
+    <ol class="hero-steps" id="hero-steps" aria-label="Progress">
+      <li data-step="files"><a href="#step-files"><span class="hs-no">1</span><span class="hs-name">Add files</span></a></li>
+      <li data-step="setup"><a href="#step-setup"><span class="hs-no">2</span><span class="hs-name">Set up the plate</span></a></li>
+      <li data-step="analyse"><a href="#step-analyse"><span class="hs-no">3</span><span class="hs-name">Choose analyses</span></a></li>
+      <li data-step="results"><a href="#step-results"><span class="hs-no">4</span><span class="hs-name">Read the results</span></a></li>
+    </ol>
     <p class="msg" id="session-msg" hidden></p>
   </header>
 
   <div class="app">
-    <!-- Sidebar: plates and repeat groups -->
-    <aside class="sidebar" aria-label="Plates and repeat groups">
-      <section>
-        <h2 class="side-title">Plates</h2>
-        <ul class="side-list" id="plate-list"></ul>
-        <div class="side-actions">
-          <button type="button" id="add-plate">+ Add plate</button>
-        </div>
-        <div class="side-actions" id="plate-actions">
+    <!-- Plate tabs (and replicate sets when switched on), directly above the work they switch -->
+    <nav class="platebar" aria-label="Plates and replicates">
+      <div class="pb-row">
+        <h2 class="pb-title">Plates</h2>
+        <ul class="tabs" id="plate-list"></ul>
+        <button type="button" id="add-plate" class="tab-add">Add plate</button>
+        <label class="switch" title="Pool plates that repeat the same experiment">
+          <input type="checkbox" role="switch" id="replicates-toggle" aria-controls="replicates-row">
+          Replicates
+          <span class="switch-track" aria-hidden="true"></span>
+        </label>
+        <div class="pb-actions" id="plate-actions">
           <button type="button" id="rename-plate" class="secondary">Rename</button>
           <button type="button" id="duplicate-plate" class="secondary">Duplicate</button>
           <button type="button" id="delete-plate" class="secondary danger">Delete</button>
         </div>
-      </section>
-      <section>
-        <h2 class="side-title">Repeat groups</h2>
-        <ul class="side-list" id="group-list"></ul>
-        <p class="muted small">Plates group when the drug pair and both concentration lists match. Set a group label on a plate to override.</p>
-      </section>
-    </aside>
+      </div>
+      <div class="pb-row pb-drop reveal" id="replicates-row" hidden>
+        <h2 class="pb-title">Replicates</h2>
+        <ul class="tabs" id="group-list"></ul>
+        <p class="pb-help">Plates with the same drug pair and concentrations pool automatically. Give plates the same replicate set name in step 2 to pool them by hand.</p>
+      </div>
+    </nav>
 
     <main id="main">
       <!-- ======================= Plate view ======================= -->
@@ -51,9 +61,9 @@
           </label>
         </div>
 
-        <!-- 1. Files and reads -->
-        <section class="panel" aria-labelledby="h-files">
-          <h2 id="h-files">1. Files and reads</h2>
+        <!-- Step 1: files -->
+        <section class="panel step" id="step-files" aria-labelledby="h-files">
+          <h2 id="h-files" class="step-title"><span class="step-num" aria-hidden="true">1</span> Add files <span class="step-done" id="files-done" hidden><span id="files-count"></span></span></h2>
           <label class="drop" id="drop">
             <input type="file" id="file-input" accept=".xlsx" multiple>
             <span><strong>Drop Tecan Spark .xlsx files here</strong> or click to choose. Add every file for this plate (initial read included).</span>
@@ -79,7 +89,8 @@
             </div>
           </details>
           <div id="file-messages" role="status" aria-live="polite"></div>
-          <div id="reads-wrap" hidden>
+          <details class="reads-box" id="reads-wrap" hidden>
+            <summary>Check the reads (<span id="reads-summary"></span>)</summary>
             <p class="muted small">Times come from the Start Time inside each file, never from the filename. t0 defaults to the earliest read and the analysis read to the latest.</p>
             <div class="table-scroll">
               <table class="reads">
@@ -89,15 +100,15 @@
                 <tbody id="reads-body"></tbody>
               </table>
             </div>
-            <button type="button" id="clear-files" class="secondary">Remove all files</button>
-          </div>
+            <button type="button" id="clear-files" class="secondary danger">Remove all files</button>
+          </details>
         </section>
 
-        <!-- 2. Layout -->
-        <section class="panel" aria-labelledby="h-layout">
-          <h2 id="h-layout">2. Layout</h2>
+        <!-- Step 2: plate setup (appears once files are in) -->
+        <section class="panel step reveal" id="step-setup" aria-labelledby="h-layout" hidden>
+          <h2 id="h-layout" class="step-title"><span class="step-num" aria-hidden="true">2</span> Set up the plate</h2>
           <div class="row">
-            <label>Preset
+            <label>Layout
               <select id="layout-select"></select>
             </label>
             <label>Drug A (columns)
@@ -106,7 +117,7 @@
             <label>Drug B (rows)
               <input type="text" id="drug-b" size="8">
             </label>
-            <label>Repeat group
+            <label id="plate-group-wrap" hidden>Replicate set
               <input type="text" id="plate-group" size="18" list="group-labels" placeholder="Automatic">
               <datalist id="group-labels"></datalist>
             </label>
@@ -120,45 +131,63 @@
           </div>
           <p class="msg" id="layout-msg" hidden></p>
           <div id="layout-editor" class="editor" hidden></div>
+
+          <details class="sub" id="settings-box">
+            <summary>Correction settings <span class="muted small" id="settings-summary"></span></summary>
+            <div class="row settings-row">
+              <span class="setting"><label class="check"><input type="checkbox" id="use-t0" checked> Subtract the t0 read</label>
+                <button type="button" class="info" aria-label="What this means" aria-describedby="tip-t0">i</button><span class="info-tip" role="tooltip" id="tip-t0">Takes away each well&#39;s starting OD (the t0 read), so only the change since the start counts. This removes the colour of the drug, the medium and the plastic.</span></span>
+              <span class="setting"><label class="check"><input type="checkbox" id="use-drift" checked> Subtract per-row cell-free drift</label>
+                <button type="button" class="info" aria-label="What this means" aria-describedby="tip-drift">i</button><span class="info-tip" role="tooltip" id="tip-drift">Each matrix row has a well with the drug but no cells. Any OD change there is not growth: the drug or medium changing colour, or evaporation. That change is subtracted from every well in the same row.</span></span>
+              <span class="setting"><label>Reference
+                <select id="reference">
+                  <option value="drugfree">Drug-free well</option>
+                  <option value="solventfreeMean">Mean of solvent-free wells</option>
+                </select>
+              </label>
+                <button type="button" class="info" aria-label="What this means" aria-describedby="tip-ref">i</button><span class="info-tip" role="tooltip" id="tip-ref">The well that counts as 100% growth. Drug-free: cells with no drug (A1). Solvent-free mean: the average of the wells with cells and no solvent, useful if the solvent itself slows growth. You are warned if the two differ by more than 15%.</span></span>
+            </div>
+            <p class="muted small">These apply to every plate. The defaults suit the lab's standard plates.</p>
+          </details>
         </section>
 
-        <!-- 3. Correction settings (shared by all plates) -->
-        <section class="panel" aria-labelledby="h-settings">
-          <h2 id="h-settings">3. Correction</h2>
-          <div class="row">
-            <label class="check"><input type="checkbox" id="use-t0" checked> Subtract the t0 read</label>
-            <label class="check"><input type="checkbox" id="use-drift" checked> Subtract per-row cell-free drift</label>
-            <label>Reference
-              <select id="reference">
-                <option value="drugfree">Drug-free well</option>
-                <option value="solventfreeMean">Mean of solvent-free wells</option>
-              </select>
+        <!-- Step 3: choose methods and analyse -->
+        <section class="panel step reveal analyse-box" id="step-analyse" aria-labelledby="h-methods" hidden>
+          <h2 id="h-methods" class="step-title"><span class="step-num" aria-hidden="true">3</span> Choose analyses</h2>
+          <fieldset class="method-tiles" id="method-checks">
+            <legend class="visually-hidden">Analysis methods</legend>
+          </fieldset>
+          <div class="analyse-row">
+            <button type="button" id="analyse-btn" class="primary">Analyse</button>
+            <p class="small muted" id="analyse-status" role="status" aria-live="polite"></p>
+          </div>
+        </section>
+
+        <!-- Step 4: results + export -->
+        <section class="step-results reveal" id="step-results" aria-labelledby="h-results" hidden>
+          <h2 id="h-results" class="section-title step-title"><span class="step-num" aria-hidden="true">4</span> Results</h2>
+          <div class="live-bar" id="live-bar" role="group" aria-label="Endpoint">
+            <label class="live-ctl">
+              <span class="live-label">Read time <output id="live-read-out"></output></span>
+              <input type="range" id="live-read" min="0" max="0" step="1" value="0">
+              <span class="live-sub small" id="live-read-file"></span>
+            </label>
+            <label class="live-ctl">
+              <span class="live-label">Inhibition cut-off <output id="live-cut-out"></output></span>
+              <input type="range" id="live-cut" min="0.50" max="0.99" step="0.01">
+              <span class="live-sub small" id="live-cut-sub"></span>
             </label>
           </div>
-          <p class="muted small">Correction, cut-off and method settings apply to every plate.</p>
-        </section>
-
-        <!-- 4. Methods -->
-        <section class="panel" aria-labelledby="h-methods">
-          <h2 id="h-methods">4. Methods</h2>
-          <div class="row" id="method-checks"></div>
-        </section>
-
-        <!-- 5. Results -->
-        <section aria-labelledby="h-results">
-          <h2 id="h-results" class="section-title">5. Results</h2>
-          <div id="results"><p class="muted">Add files to see results.</p></div>
-        </section>
-
-        <!-- 6. Export -->
-        <section class="panel" aria-labelledby="h-export">
-          <h2 id="h-export">6. Export</h2>
-          <div class="side-actions">
-            <button type="button" id="exp-growth">Growth CSV</button>
-            <button type="button" id="exp-results">Results CSV</button>
-          </div>
-          <p class="msg" id="export-msg" hidden></p>
-          <p class="muted small">Each heatmap has its own SVG and PNG buttons. Files are saved by your browser; nothing leaves this computer.</p>
+          <div id="results"></div>
+          <section class="panel" aria-labelledby="h-export">
+            <h3 id="h-export">Export</h3>
+            <div class="side-actions">
+              <button type="button" id="exp-growth">Growth CSV</button>
+              <button type="button" id="exp-results">Results CSV</button>
+            </div>
+            <p class="msg" id="export-msg" hidden></p>
+            <p class="muted small">Each heatmap has its own SVG and PNG buttons. Files are saved by your browser; nothing leaves this computer.</p>
+          </section>
         </section>
       </div>
 
@@ -179,6 +208,8 @@
   <script src="js/methods/fici.js"></script>
   <script src="js/methods/bliss.js"></script>
   <script src="js/methods/hsa.js"></script>
+  <script src="js/methods/loewe.js"></script>
+  <script src="js/methods/auc.js"></script>
   <script src="js/pool.js"></script>
   <script src="js/export.js"></script>
   <script>
@@ -196,13 +227,21 @@
     let view = { type: 'plate' };           // or { type: 'group', key }
     let plateSeq = 0;
     const settings = { cutoff: 0.95, useT0: true, useDrift: true, reference: 'drugfree' };
-    const enabled = { fici: true, bliss: true, hsa: true };
+    const enabled = { fici: true, bliss: true, hsa: true, loewe: false, auc: false };
+    // Replicates (pooling plates) is off until switched on; the choice is remembered in this browser.
+    const REPLICATES_KEY = 'checkerboard-assay.replicates.v1';
+    let showReplicates = false;
+    try { showReplicates = localStorage.getItem(REPLICATES_KEY) === '1'; } catch (err) { showReplicates = false; }
 
     function newPlate(name) {
       plateSeq += 1;
       while (plates.some((p) => p.id === 'p' + plateSeq)) plateSeq += 1;
+      // Default name follows the number of plates (Plate 1, Plate 2, ...), not the internal id,
+      // so deleting a plate does not leave a gap. If that name is taken, use the next free number.
+      let n = plates.length + 1;
+      while (plates.some((p) => p.name === 'Plate ' + n)) n += 1;
       return {
-        id: 'p' + plateSeq, name: name || 'Plate ' + plateSeq,
+        id: 'p' + plateSeq, name: name || 'Plate ' + n,
         pair: null, layoutId: L.PRESETS[0].id,
         reads: [], t0Index: 0, analysisReadIndex: 0,
         group: '', messages: [],
@@ -265,6 +304,14 @@
 
     function renderReads() {
       $('reads-wrap').hidden = plate.reads.length === 0;
+      const n = plate.reads.length;
+      $('files-done').hidden = n === 0;
+      if (n) {
+        const files = new Set(plate.reads.map((r) => r.file)).size;
+        $('files-count').textContent = files + ' file' + (files === 1 ? '' : 's') + ', ' + n + ' read' + (n === 1 ? '' : 's');
+        $('reads-summary').textContent = n + ' read' + (n === 1 ? '' : 's') + '; analysing the ' +
+          hoursOf(plate.analysisReadIndex).toFixed(1) + ' h read against t0';
+      }
       const body = $('reads-body');
       body.innerHTML = '';
       plate.reads.forEach((r, i) => {
@@ -330,15 +377,19 @@
     }
 
     function renderSidebar() {
+      if (!showReplicates && view.type === 'group') view = { type: 'plate' };
+      $('replicates-toggle').checked = showReplicates;
+      $('replicates-row').hidden = !showReplicates;
+      $('plate-group-wrap').hidden = !showReplicates;
       const pl = $('plate-list');
       pl.innerHTML = '';
       plates.forEach((p) => {
         const li = document.createElement('li');
         const b = document.createElement('button');
         b.type = 'button';
-        b.className = 'side-item' + (view.type === 'plate' && p === plate ? ' active' : '');
+        b.className = 'tab' + (view.type === 'plate' && p === plate ? ' active' : '');
         if (view.type === 'plate' && p === plate) b.setAttribute('aria-current', 'page');
-        b.innerHTML = '<span class="side-name">' + esc(p.name) + '</span><span class="side-meta">' +
+        b.innerHTML = '<span class="tab-name">' + esc(p.name) + '</span><span class="tab-meta">' +
           (p.reads.length ? p.reads.length + ' read' + (p.reads.length === 1 ? '' : 's') : 'no files') + '</span>';
         b.addEventListener('click', () => selectPlate(p));
         li.appendChild(b);
@@ -354,15 +405,15 @@
         const b = document.createElement('button');
         b.type = 'button';
         const active = view.type === 'group' && view.key === g.key;
-        b.className = 'side-item' + (active ? ' active' : '');
+        b.className = 'tab' + (active ? ' active' : '');
         if (active) b.setAttribute('aria-current', 'page');
-        b.innerHTML = '<span class="side-name">' + esc(g.label) + '</span><span class="side-meta">n = ' + g.plateIds.length +
-          (g.custom ? ' · custom' : '') + '</span>';
+        b.innerHTML = '<span class="tab-name">' + esc(g.label) + '</span><span class="tab-meta">n = ' + g.plateIds.length +
+          (g.custom ? ', custom' : '') + '</span>';
         b.addEventListener('click', () => { view = { type: 'group', key: g.key }; renderAll(); });
         li.appendChild(b);
         gl.appendChild(li);
       });
-      if (!groups.length) gl.innerHTML = '<li class="muted small">No plates yet.</li>';
+      if (!groups.length) gl.innerHTML = '<li class="tab-empty">Appear once plates have files.</li>';
 
       const labels = [...new Set(plates.map((p) => (p.group || '').trim()).filter(Boolean))];
       $('group-labels').innerHTML = labels.map((x) => '<option value="' + esc(x) + '">').join('');
@@ -688,17 +739,32 @@
       $('drug-a').addEventListener('input', (e) => { pairOf().A.name = e.target.value; renderSidebar(); renderResults(); });
       $('drug-b').addEventListener('input', (e) => { pairOf().B.name = e.target.value; renderSidebar(); renderResults(); });
 
-      $('use-t0').addEventListener('change', (e) => { settings.useT0 = e.target.checked; renderResults(); });
-      $('use-drift').addEventListener('change', (e) => { settings.useDrift = e.target.checked; renderResults(); });
-      $('reference').addEventListener('change', (e) => { settings.reference = e.target.value; renderResults(); });
+      $('use-t0').addEventListener('change', (e) => { settings.useT0 = e.target.checked; renderPlateControls(); renderResults(); });
+      $('use-drift').addEventListener('change', (e) => { settings.useDrift = e.target.checked; renderPlateControls(); renderResults(); });
+      $('reference').addEventListener('change', (e) => { settings.reference = e.target.value; renderPlateControls(); renderResults(); });
 
       const mc = $('method-checks');
       M.list().forEach((m) => {
         const lab = document.createElement('label');
-        lab.className = 'check';
-        lab.innerHTML = '<input type="checkbox" value="' + esc(m.id) + '"' + (enabled[m.id] ? ' checked' : '') + '> ' + esc(m.label);
+        lab.className = 'tile';
+        lab.innerHTML = '<input type="checkbox" value="' + esc(m.id) + '"' + (enabled[m.id] ? ' checked' : '') + '>' +
+          '<span class="tile-text"><strong>' + esc(m.label) + '</strong><span class="small muted">' + esc(METHOD_BLURB[m.id] || '') + '</span></span>';
         lab.querySelector('input').addEventListener('change', (e) => { enabled[m.id] = e.target.checked; renderResults(); });
         mc.appendChild(lab);
+      });
+      $('analyse-btn').addEventListener('click', runAnalysis);
+      $('live-read').addEventListener('input', (e) => {
+        const idx = endpointReads(plate);
+        plate.analysisReadIndex = idx[+e.target.value];
+        renderReads(); renderResults();
+      });
+      $('live-cut').addEventListener('input', (e) => { settings.cutoff = +e.target.value; renderResults(); });
+      $('replicates-toggle').addEventListener('change', (e) => {
+        showReplicates = e.target.checked;
+        e.target.setAttribute('aria-expanded', String(showReplicates));
+        try { localStorage.setItem(REPLICATES_KEY, showReplicates ? '1' : '0'); } catch (err) { /* per-browser convenience only */ }
+        if (!showReplicates && view.type === 'group') view = { type: 'plate' };
+        renderAll();
       });
 
       $('reads-body').addEventListener('change', (e) => {
@@ -733,6 +799,9 @@
       $('use-t0').checked = settings.useT0;
       $('use-drift').checked = settings.useDrift;
       $('reference').value = settings.reference;
+      $('settings-summary').textContent = '(' + [settings.useT0 ? 't0 subtracted' : 'no t0 subtraction',
+        settings.useDrift ? 'drift corrected' : 'no drift correction',
+        settings.reference === 'drugfree' ? 'drug-free reference' : 'solvent-free reference'].join(', ') + ')';
       $('method-checks').querySelectorAll('input').forEach((i) => { i.checked = !!enabled[i.value]; });
     }
 
@@ -771,12 +840,25 @@
         .filter((i) => reads[i].start > t0.start)
         .map((i) => ({
           hours: hoursOf(i, p),
-          label: reads[i].file + (reads[i].cycle !== undefined ? ' · cycle ' + reads[i].cycle : ''),
+          label: reads[i].file + (reads[i].cycle !== undefined ? ', cycle ' + reads[i].cycle : ''),
           frac: corrFor(reads[i]).frac,
           isAnalysis: i === p.analysisReadIndex,
         }));
 
-      const ctx = { frac: corr.frac, A: layout.A, B: layout.B, settings, plate: p, allReadsFrac };
+      // full growth curves for the AUC method: t0 plus every read (every kinetic cycle) up to the analysis read
+      let series = null;
+      if (enabled.auc) {
+        const nR = layout.nRows, nC = layout.nCols;
+        const zero = () => Array.from({ length: nR }, () => new Array(nC).fill(0));
+        series = reads.map((r, i) => i).filter((i) => i === p.t0Index || (reads[i].start > t0.start && reads[i].start <= tx.start))
+          .map((i) => {
+            if (i === p.t0Index && settings.useT0) return { hours: 0, dod: zero(), ref: 0 };
+            const c = i === p.analysisReadIndex ? corr : corrFor(reads[i]);
+            return { hours: i === p.t0Index ? 0 : hoursOf(i, p), dod: c.frac.map((row) => row.map((g) => g * c.ref)), ref: c.ref };
+          });
+      }
+
+      const ctx = { frac: corr.frac, A: layout.A, B: layout.B, settings, plate: p, allReadsFrac, series };
       const results = {};
       M.list().forEach((m) => { if (enabled[m.id]) results[m.id] = m.run(ctx); });
       // FICI is always computed for the hover read-out, even when its card is hidden
@@ -787,10 +869,84 @@
     // ------------------------------------------------------------ results
     const RENDERERS = {}; // keyed by method id (SPEC 3.2)
 
+    const METHOD_BLURB = {
+      fici: 'MIC of each drug and the FICI, with robustness checks.',
+      bliss: 'Observed minus expected inhibition if the drugs act independently.',
+      hsa: 'Observed minus the inhibition of the better single drug.',
+      loewe: 'Observed minus Loewe additivity, from curves fitted to each drug alone.',
+      auc: 'Area under each well\'s growth curve, then Bliss excess on it. Needs several reads.',
+    };
+
+    // Results appear only after "Analyse" is clicked. The signature records what the
+    // analysis depended on, so a later change to files, layout, correction or methods
+    // marks the results out of date instead of silently replacing them.
+    function analysisSig(p) {
+      return JSON.stringify([currentLayout(p), p.reads.map((r) => r.file + '|' + (+r.start) + '|' + (r.cycle === undefined ? '' : r.cycle)),
+        p.t0Index, settings.useT0, settings.useDrift, settings.reference, enabled]);
+    }
+    const anyMethod = () => M.list().some((m) => enabled[m.id]);
+
+    function runAnalysis() {
+      if (!anyMethod()) return;
+      plate.analysedSig = analysisSig(plate);
+      renderResults();
+      $('step-results').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function renderFlow() {
+      const hasReads = plate.reads.length > 0;
+      $('step-setup').hidden = !hasReads;
+      $('step-analyse').hidden = !hasReads;
+      const btn = $('analyse-btn'), status = $('analyse-status');
+      const analysed = !!plate.analysedSig, fresh = analysed && plate.analysedSig === analysisSig(plate);
+      if (!anyMethod()) {
+        btn.disabled = true; btn.textContent = 'Analyse';
+        status.textContent = 'Tick at least one analysis.';
+      } else if (fresh) {
+        btn.disabled = true; btn.textContent = 'Results up to date';
+        status.textContent = 'The results below match the current settings.';
+      } else {
+        btn.disabled = false; btn.textContent = analysed ? 'Update results' : 'Analyse';
+        status.textContent = analysed ? 'Settings changed since the last analysis.' : '';
+      }
+      $('step-results').hidden = !fresh;
+      const state = { files: hasReads ? 'done' : 'current',
+        setup: !hasReads ? 'locked' : (analysed ? 'done' : 'current'),
+        analyse: !hasReads ? 'locked' : (fresh ? 'done' : 'current'),
+        results: fresh ? 'current' : 'locked' };
+      document.querySelectorAll('#hero-steps li').forEach((li) => {
+        const st = state[li.dataset.step];
+        li.dataset.state = st;
+        const a = li.querySelector('a');
+        if (st === 'locked') { a.setAttribute('aria-disabled', 'true'); a.tabIndex = -1; } else { a.removeAttribute('aria-disabled'); a.removeAttribute('tabindex'); }
+      });
+      return fresh;
+    }
+
+    // reads that can be the endpoint: after t0, in time order
+    const endpointReads = (p) => p.reads.map((r, i) => i).filter((i) => i !== p.t0Index && p.reads[i].start > p.reads[p.t0Index].start);
+
+    function renderLiveBar() {
+      const idx = endpointReads(plate), rs = $('live-read');
+      const pos = Math.max(0, idx.indexOf(plate.analysisReadIndex));
+      rs.max = Math.max(0, idx.length - 1); rs.value = pos; rs.disabled = idx.length < 2;
+      if (idx.length) {
+        const r = plate.reads[idx[pos]];
+        $('live-read-out').textContent = hoursOf(idx[pos]).toFixed(1) + ' h';
+        $('live-read-file').textContent = r.file + (r.cycle !== undefined ? ', cycle ' + r.cycle : '');
+      }
+      const cs = $('live-cut');
+      cs.value = settings.cutoff;
+      $('live-cut-out').textContent = Math.round(settings.cutoff * 100) + '%';
+      $('live-cut-sub').textContent = 'A well counts as inhibited at ≤ ' + fmtPct(1 - settings.cutoff) + '% growth. Affects MIC + FICI.';
+    }
+
     function renderResults() {
       const el = $('results');
       el.innerHTML = '';
       hideTip();
+      if (!renderFlow()) return;
+      renderLiveBar();
       const a = analyse();
       if (a.empty) { el.innerHTML = '<p class="muted">' + esc(a.empty) + '</p>'; return; }
       renderWarnings(el, a);
@@ -889,10 +1045,10 @@
       };
 
       svg.appendChild(el('text', { x: LEFT + cols.length * CELL / 2, y: 16, class: 'axis-title', 'text-anchor': 'middle' },
-        pair.A.name + ' (' + pair.A.unit + ') →'));
+        pair.A.name + ' (' + pair.A.unit + ')'));
       const midY = TOP + rows.length * CELL / 2;
       svg.appendChild(el('text', { x: 14, y: midY, class: 'axis-title', 'text-anchor': 'middle', transform: 'rotate(-90 14 ' + midY + ')' },
-        pair.B.name + ' (' + pair.B.unit + ') →'));
+        pair.B.name + ' (' + pair.B.unit + ')'));
       cols.forEach((c) => svg.appendChild(el('text', { x: geom.x(c) + CELL / 2, y: TOP - 10, class: 'tick', 'text-anchor': 'middle' }, fmtConc(l.A[c]))));
       rows.forEach((r) => svg.appendChild(el('text', { x: LEFT - 8, y: geom.y(r) + CELL / 2 + 4, class: 'tick', 'text-anchor': 'end' }, fmtConc(l.B[r]))));
 
@@ -943,20 +1099,21 @@
     function growthColour(g) {
       // single sequential hue: light (no growth) -> dark (full growth); clipped to [0, 1] for display only
       const t = Math.max(0, Math.min(1, isFinite(g) ? g : 0));
-      const lo = [240, 245, 250], hi = [21, 67, 121];
+      // near-white (clear well) -> deep teal (dense growth), the page's accent family
+      const lo = [244, 247, 247], hi = [23, 81, 90];
       const c = lo.map((v, i) => Math.round(v + (hi[i] - v) * Math.pow(t, 0.85)));
-      return { fill: 'rgb(' + c.join(',') + ')', text: t > 0.45 ? '#ffffff' : '#10202f' };
+      return { fill: 'rgb(' + c.join(',') + ')', text: t > 0.45 ? '#ffffff' : '#1f2a30' };
     }
 
     const EXCESS_SCALE_PP = 50; // colour saturates at ±50 pp; printed values are not clipped
     function excessColour(pp) {
       // diverging: neutral grey at 0; positive (more inhibition than expected) -> red; negative -> blue
       const t = Math.min(1, Math.abs(isFinite(pp) ? pp : 0) / EXCESS_SCALE_PP);
-      const zero = [226, 226, 226], pos = [165, 28, 48], neg = [33, 96, 165];
+      const zero = [236, 239, 239], pos = [168, 62, 56], neg = [48, 96, 150]; // light grey, brick red, steel blue
       const end = pp >= 0 ? pos : neg;
       const k = Math.pow(t, 0.8);
       const c = zero.map((v, i) => Math.round(v + (end[i] - v) * k));
-      return { fill: 'rgb(' + c.join(',') + ')', text: k > 0.5 ? '#ffffff' : '#1a1a1a' };
+      return { fill: 'rgb(' + c.join(',') + ')', text: k > 0.5 ? '#ffffff' : '#1f2a30' };
     }
 
     const fmtPP = (pp) => {
@@ -983,7 +1140,7 @@
       const flags = [];
       const cutClasses = [...new Set(rb.cutoffTable.map((t) => t.class || 'none'))];
       if (cutClasses.length > 1) {
-        flags.push('The class depends on the cut-off: ' + rb.cutoffTable.map((t) => Math.round(t.cutoff * 100) + '% → ' + (t.class || 'none')).join(', ') + '.');
+        flags.push('The class depends on the cut-off: ' + rb.cutoffTable.map((t) => (t.class || 'none') + ' at ' + Math.round(t.cutoff * 100) + '%').join(', ') + '.');
       }
       if (rb.near.length) {
         flags.push(rb.near.length + ' well' + (rb.near.length > 1 ? 's are' : ' is') + ' within 2 points of the cut-off and can flip an MIC: ' +
@@ -1014,24 +1171,37 @@
           '</tbody></table>'
         : '<p class="muted">No boundary wells, so there is no FICI<sub>min</sub> to perturb.</p>';
 
+      const cls = res.class || 'no boundary wells';
+      const clsKey = /synergy/.test(cls) ? 'syn' : /antagon/.test(cls) ? 'ant' : /indiff/.test(cls) ? 'ind' : 'none';
+      const fm = res.ficiMin;
       card.innerHTML =
-        '<header class="card-head"><h3>MIC + FICI</h3>' +
-          '<label class="slider">Inhibition cut-off <input type="range" id="cutoff" min="0.50" max="0.99" step="0.01" value="' + res.cutoff + '">' +
-          '<output for="cutoff">' + Math.round(res.cutoff * 100) + '%</output></label></header>' +
-        '<p class="banner">' + esc(rb.banner) + '</p>' +
-        '<p class="muted small">Analysis read: ' + esc(a.tx.file) + ', ' + a.hours.toFixed(1) + ' h after t0. Inhibited: growth ≤ ' + fmtPct(1 - res.cutoff) + '%.</p>' +
-        '<dl class="summary">' +
-          '<div><dt>MIC ' + esc(pair.A.name) + '</dt><dd>' + micTxt(res.micA, pair.A) + '</dd></div>' +
-          '<div><dt>MIC ' + esc(pair.B.name) + '</dt><dd>' + micTxt(res.micB, pair.B) + '</dd></div>' +
-          '<div><dt>FICI<sub>min</sub></dt><dd><strong>' + ficiTxt(res.ficiMin) + '</strong> at ' + wellTxt(res.ficiMin) +
-            (ties.length ? '<br><span class="small">Tied with ' + ties.map(wellTxt).join(', ') + '</span>' : '') + '</dd></div>' +
+        '<header class="card-head"><h3>MIC + FICI</h3><span class="small muted">' + a.hours.toFixed(1) + ' h read, ' + Math.round(res.cutoff * 100) + '% cut-off</span></header>' +
+        // headline: the answer first
+        '<div class="headline">' +
+          '<div class="hl-main">' +
+            '<span class="hl-label">FICI<sub>min</sub></span>' +
+            '<span class="hl-value">' + ficiTxt(fm) + '</span>' +
+            '<span class="hl-where">' + (fm ? 'at ' + L.matrixWellId(l, fm.r, fm.c) + ': ' + esc(pair.A.name) + ' ' + fm.a + ' ' + esc(pair.A.unit) + ' + ' + esc(pair.B.name) + ' ' + fm.b + ' ' + esc(pair.B.unit) : 'no well reached the cut-off') +
+              (ties.length ? '<br>tied with ' + ties.map((w) => L.matrixWellId(l, w.r, w.c)).join(', ') : '') + '</span>' +
+          '</div>' +
+          '<div class="hl-side">' +
+            '<span class="hl-class hl-' + clsKey + '">' + esc(cls.charAt(0).toUpperCase() + cls.slice(1)) + '</span>' +
+            '<span class="hl-robust ' + (flags.length ? 'is-shaky' : 'is-steady') + '">' +
+              (flags.length ? flags.length + ' check' + (flags.length === 1 ? '' : 's') + ' below before reporting' : 'Stable across the robustness checks') + '</span>' +
+            '<span class="hl-odds">Odds (2003): synergy ≤ 0.5, indifference 0.5–4, antagonism &gt; 4</span>' +
+          '</div>' +
+        '</div>' +
+        '<dl class="summary summary-2">' +
+          '<div><dt>MIC ' + esc(pair.A.name) + ' alone</dt><dd>' + micTxt(res.micA, pair.A) + '</dd></div>' +
+          '<div><dt>MIC ' + esc(pair.B.name) + ' alone</dt><dd>' + micTxt(res.micB, pair.B) + '</dd></div>' +
           '<div><dt>FICI<sub>max</sub></dt><dd>' + ficiTxt(res.ficiMax) + ' at ' + wellTxt(res.ficiMax) + '</dd></div>' +
-          '<div><dt>Class (Odds 2003)</dt><dd><strong>' + esc(res.class || 'no boundary wells') + '</strong></dd></div>' +
           '<div><dt>Boundary wells</dt><dd>' + res.boundary.length + '</dd></div>' +
         '</dl>' +
         (flags.length ? '<div class="flags" role="note"><strong>Check before interpreting</strong><ul>' + flags.map((f) => '<li>' + esc(f) + '</li>').join('') + '</ul></div>' : '') +
+        '<p class="banner">' + esc(rb.banner) + '</p>' +
+        '<p class="muted small">Analysis read: ' + esc(a.tx.file) + ', ' + a.hours.toFixed(1) + ' h after t0. Inhibited: growth ≤ ' + fmtPct(1 - res.cutoff) + '%.</p>' +
         ((res.micA.bound || res.micB.bound) ? '<p class="small">An off-scale MIC lies above the top concentration; 2 × top is used in its place, so FICIs that use it are upper bounds (≤).</p>' : '') +
-        '<p class="small muted">' + esc(res.oddsNote) + ' Synergy ≤ 0.5; indifference 0.5–4; antagonism &gt; 4.</p>' +
+        '<p class="small muted">' + esc(res.oddsNote) + '</p>' +
         '<div class="heatmap-wrap"></div>' +
         '<div class="legend small">' +
           '<span class="legend-item"><span class="key key-boundary"></span> Inhibited region (outlined)</span>' +
@@ -1059,9 +1229,6 @@
           '<h5>5. Dilution error</h5>' + dilHtml +
         '</section>';
 
-      const slider = card.querySelector('#cutoff');
-      slider.addEventListener('input', () => { card.querySelector('output').textContent = Math.round(slider.value * 100) + '%'; });
-      slider.addEventListener('change', () => { settings.cutoff = +slider.value; renderResults(); const s = $('cutoff'); if (s) s.focus(); });
 
       const inh = res.analysis.inhibited;
       card.querySelector('.heatmap-wrap').appendChild(heatmap({
@@ -1091,52 +1258,104 @@
         },
       }));
       addHeatmapTools(card.querySelector('.heatmap-wrap'), () => X.safeName(a.plate.name) + '_fici_heatmap',
-        () => [a.plate.name + ' · % growth', a.tx.file + ' (' + a.hours.toFixed(1) + ' h) · cut-off ' + Math.round(res.cutoff * 100) + '%']);
+        () => [a.plate.name + ', % growth', a.tx.file + ' (' + a.hours.toFixed(1) + ' h), ' + Math.round(res.cutoff * 100) + '% cut-off']);
     };
 
-    // ---------------- Bliss / HSA cards (same renderer)
+    // ---------------- Bliss / HSA / Loewe / AUC cards (same renderer, per-method extras)
+    const EXPECTED_TXT = {
+      bliss: 'Expected inhibition: E<sub>A</sub> + E<sub>B</sub> − E<sub>A</sub>·E<sub>B</sub>, with E = 1 − growth clipped to 0–1.',
+      hsa: 'Expected inhibition: max(E<sub>A</sub>, E<sub>B</sub>), with E = 1 − growth clipped to 0–1.',
+      loewe: 'Expected inhibition: the E that solves d<sub>A</sub>/D<sub>A</sub>(E) + d<sub>B</sub>/D<sub>B</sub>(E) = 1, where D(E) is the dose of that drug alone giving E on its fitted Hill curve. A drug combined with itself scores 0.',
+      auc: 'Expected inhibition: E<sub>A</sub> + E<sub>B</sub> − E<sub>A</sub>·E<sub>B</sub> (Bliss), with E = 1 − growth-area share clipped to 0–1.',
+    };
+
+    function fitRow(name, unit, f) {
+      const fmt = (x) => (isFinite(x) ? String(+x.toPrecision(3)) : '–');
+      return '<tr><th scope="row">' + esc(name) + '</th><td class="num">' + fmt(f.m) + ' ' + esc(unit) + '</td><td class="num">' + fmt(f.h) +
+        '</td><td class="num">' + Math.round(f.Emax * 100) + '%</td><td class="num">' + (f.r2 === null ? '–' : f.r2.toFixed(3)) + '</td><td>' +
+        (f.flags.length ? '<span class="fit-flag">' + esc(f.flags.join('; ')) + '</span>' : '<span class="muted">ok</span>') + '</td></tr>';
+    }
+
     function renderExcess(card, res, a, id) {
       const l = a.layout, pair = a.pair, m = M.get(id);
-      const isBliss = id === 'bliss';
+      if (res.unavailable) {
+        card.innerHTML = '<header class="card-head"><h3>' + esc(m.label) + '</h3></header><p class="msg msg-warn">' + esc(res.unavailable) + '</p>';
+        return;
+      }
       const win = res.max3x3At;
       const winTxt = win
         ? esc(pair.A.name) + ' ' + fmtConc(l.A[win.c]) + '–' + fmtConc(l.A[win.c + 2]) + ' × ' + esc(pair.B.name) + ' ' + fmtConc(l.B[win.r]) + '–' + fmtConc(l.B[win.r + 2])
         : '';
+      const excessName = id === 'auc' ? 'Bliss excess on AUC' : 'excess';
+      let extra = '';
+      if (id === 'loewe') {
+        extra = '<h4 class="sub-h">Single-drug fits</h4><div class="table-scroll"><table class="mini fit-table"><thead><tr><th>Drug</th><th class="num">EC50</th>' +
+          '<th class="num">Hill slope</th><th class="num">Max inhibition</th><th class="num">R²</th><th>Check</th></tr></thead><tbody>' +
+          fitRow(pair.A.name, pair.A.unit, res.fitA) + fitRow(pair.B.name, pair.B.unit, res.fitB) + '</tbody></table></div>' +
+          (res.shaky ? '<p class="msg msg-warn">At least one fit is weak, so the Loewe surface is uncertain. Lean on FICI and Bliss here.</p>' : '');
+      }
+      if (id === 'auc') {
+        extra = '<p class="small muted">Area from ' + res.nReads + ' reads, 0–' + res.toHours.toFixed(1) + ' h. Move the read-time slider to change the end of the window.</p>' +
+          (res.sparse ? '<p class="msg msg-warn">' + esc(m.SPARSE) + '</p>' : '') +
+          '<h4 class="sub-h">Growth area, % of reference</h4><div class="heatmap-wrap hm-auc"></div>' +
+          '<h4 class="sub-h">Bliss excess on the growth area</h4>';
+      }
       card.innerHTML =
         '<header class="card-head"><h3>' + esc(m.label) + '</h3></header>' +
         '<p class="banner">' + esc(res.note) + '</p>' +
-        '<p class="muted small">Expected inhibition: ' + (isBliss ? 'E<sub>A</sub> + E<sub>B</sub> − E<sub>A</sub>·E<sub>B</sub>' : 'max(E<sub>A</sub>, E<sub>B</sub>)') +
-          ', with E = 1 − growth clipped to 0–1. Excess = observed − expected, in percentage points; positive means more inhibition than expected.</p>' +
+        '<p class="muted small">' + EXPECTED_TXT[id] + ' Excess = observed − expected, in percentage points; positive means more inhibition than expected.</p>' +
         '<dl class="summary">' +
-          '<div><dt>Mean excess (all combination wells)</dt><dd><strong>' + fmtPP2(res.meanPP) + ' pp</strong></dd></div>' +
+          '<div><dt>Mean ' + excessName + ' (all combination wells)</dt><dd><strong>' + fmtPP2(res.meanPP) + ' pp</strong></dd></div>' +
           '<div><dt>Max 3×3 window mean</dt><dd><strong>' + (res.max3x3PP === null ? '–' : fmtPP2(res.max3x3PP) + ' pp') + '</strong>' +
             (win ? '<br><span class="small">' + winTxt + '</span>' : '<br><span class="small">Matrix too small for a 3×3 window.</span>') + '</dd></div>' +
-        '</dl>' +
-        '<div class="heatmap-wrap"></div>' +
+        '</dl>' + extra +
+        '<div class="heatmap-wrap hm-excess"></div>' +
         '<div class="legend small">' +
           '<span class="legend-item"><span class="ramp" aria-hidden="true"></span></span>' +
-          '<span class="legend-item">−' + EXCESS_SCALE_PP + ' pp (less inhibition than expected) · 0 grey · +' + EXCESS_SCALE_PP + ' pp (more inhibition than expected)</span>' +
+          '<span class="legend-item">−' + EXCESS_SCALE_PP + ' pp (less inhibition than expected), grey at 0, +' + EXCESS_SCALE_PP + ' pp (more inhibition than expected)</span>' +
           (win ? '<span class="legend-item"><span class="key key-window"></span> Best 3×3 window</span>' : '') +
         '</div>' +
         '<p class="small muted">Combination wells only. Colour saturates at ±' + EXCESS_SCALE_PP + ' pp; printed values are not clipped.</p>';
 
+      if (id === 'auc') {
+        const R = res.relAuc, wrapA = card.querySelector('.hm-auc');
+        wrapA.appendChild(heatmap({
+          a: a, rows: range(l.nRows), cols: range(l.nCols), label: 'Growth area as percent of reference',
+          cell: (r, c) => Object.assign(growthColour(R[r][c]), { value: Math.round(R[r][c] * 100) }),
+          info: (r, c) => wellInfo(a, r, c, ['<strong>Growth area ' + (R[r][c] * 100).toFixed(1) + '% of reference</strong>', 'Area ' + res.auc[r][c].toFixed(3) + ' OD·h']),
+        }));
+        addHeatmapTools(wrapA, () => X.safeName(a.plate.name) + '_auc_heatmap',
+          () => [a.plate.name + ', growth area, % of reference', res.nReads + ' reads, 0–' + res.toHours.toFixed(1) + ' h']);
+      }
+
       const EX = res.excess; // [r-1][c-1]
-      card.querySelector('.heatmap-wrap').appendChild(heatmap({
+      const extraInfo = (r, c) => {
+        const lines = ['<strong>' + esc(m.label) + ' ' + fmtPP(EX[r - 1][c - 1] * 100) + ' pp</strong>'];
+        if (id === 'loewe') lines.push('Loewe-expected inhibition ' + (res.expected[r - 1][c - 1] * 100).toFixed(1) + '%');
+        return lines;
+      };
+      const wrapX = card.querySelector('.hm-excess');
+      wrapX.appendChild(heatmap({
         a: a, rows: range(l.nRows, 1), cols: range(l.nCols, 1), label: m.label + ' heatmap in percentage points',
         cell: (r, c) => Object.assign(excessColour(EX[r - 1][c - 1] * 100), { value: fmtPP(EX[r - 1][c - 1] * 100) }),
-        info: (r, c) => wellInfo(a, r, c, ['<strong>' + esc(m.label) + ' ' + fmtPP(EX[r - 1][c - 1] * 100) + ' pp</strong>']),
+        info: (r, c) => wellInfo(a, r, c, extraInfo(r, c)),
         overlay: (svg, gm) => {
           if (!win) return;
           svg.appendChild(el('rect', { x: gm.x(win.c) + 1.5, y: gm.y(win.r) + 1.5, width: 3 * CELL - 3, height: 3 * CELL - 3, class: 'window' }));
         },
       }));
-      addHeatmapTools(card.querySelector('.heatmap-wrap'), () => X.safeName(a.plate.name) + '_' + id + '_heatmap',
-        () => [a.plate.name + ' · ' + m.label + ' (pp)', a.tx.file + ' (' + a.hours.toFixed(1) + ' h)']);
+      addHeatmapTools(wrapX, () => X.safeName(a.plate.name) + '_' + id + '_heatmap',
+        () => [a.plate.name + ', ' + m.label + ' (pp)', a.tx.file + ' (' + a.hours.toFixed(1) + ' h)']);
     }
     RENDERERS.bliss = renderExcess;
     RENDERERS.hsa = renderExcess;
+    RENDERERS.loewe = renderExcess;
+    RENDERERS.auc = renderExcess;
 
     // ------------------------------------------------------------ group view (SPEC 10)
+    const EXCESS_IDS = ['bliss', 'hsa', 'loewe', 'auc'];
+    const SHORT = { bliss: 'Bliss', hsa: 'HSA', loewe: 'Loewe', auc: 'AUC-Bliss' };
+
     function renderGroupView() {
       const gv = $('group-view');
       const g = groupsNow().find((x) => x.key === view.key);
@@ -1148,15 +1367,16 @@
       const ok = rows.filter((r) => !r.a.empty);
       const pooled = Pool.poolGroup(ok.map((r) => ({ plateId: r.p.id, results: r.a.results })), { sameConcs: g.sameConcs });
       const pair = pairOf(members[0]);
-      const pf = pooled.methods.fici, pb = pooled.methods.bliss, ph = pooled.methods.hsa;
+      const pf = pooled.methods.fici;
+      const exIds = EXCESS_IDS.filter((id) => ok.some((r) => r.a.results[id]));
       const pm = (x) => x.mean === null ? '–' : fmtPP2(x.mean) + (x.sd === null ? '' : ' ± ' + x.sd.toFixed(2));
+      const okEx = (res) => res && !res.unavailable;
 
       const cols = [
         ['Plate'], ['Date (t0)'], ['Read'],
         ['MIC ' + esc(pair.A.name), 'num'], ['MIC ' + esc(pair.B.name), 'num'],
         ['FICI<sub>min</sub> (well)', 'num'], ['FICI<sub>max</sub>', 'num'], ['Class'],
-        ['Bliss mean', 'num'], ['Bliss max 3×3', 'num'], ['HSA mean', 'num'], ['HSA max 3×3', 'num'],
-      ];
+      ].concat(...exIds.map((id) => [[SHORT[id] + ' mean', 'num'], [SHORT[id] + ' max 3×3', 'num']]));
       const micCell = (m) => !m ? '–' : (m.bound ? '&gt; ' + fmtConc(m.mic / 2) : fmtConc(m.mic));
       const fi = (w) => !w ? '–' : (w.bound ? '≤ ' : '') + fmtFici(w.fici);
 
@@ -1165,7 +1385,7 @@
         if (a.empty) {
           return '<tr><td>' + open + '</td><td colspan="' + (cols.length - 1) + '" class="muted">Not analysed: ' + esc(a.empty) + '</td></tr>';
         }
-        const f = a.results.fici, b = a.results.bliss, h = a.results.hsa;
+        const f = a.results.fici;
         return '<tr><td>' + open + '</td>' +
           '<td>' + fmtDate(a.t0.start) + '</td>' +
           '<td class="num">' + a.hours.toFixed(1) + ' h</td>' +
@@ -1173,16 +1393,34 @@
           '<td class="num">' + (f ? fi(f.ficiMin) + (f.ficiMin ? ' <span class="small muted">' + L.matrixWellId(a.layout, f.ficiMin.r, f.ficiMin.c) + '</span>' : '') : '–') + '</td>' +
           '<td class="num">' + (f ? fi(f.ficiMax) : '–') + '</td>' +
           '<td>' + esc(f ? (f.class || 'none') : '–') + '</td>' +
-          '<td class="num">' + (b ? fmtPP2(b.meanPP) : '–') + '</td><td class="num">' + (b && b.max3x3PP !== null ? fmtPP2(b.max3x3PP) : '–') + '</td>' +
-          '<td class="num">' + (h ? fmtPP2(h.meanPP) : '–') + '</td><td class="num">' + (h && h.max3x3PP !== null ? fmtPP2(h.max3x3PP) : '–') + '</td></tr>';
+          exIds.map((id) => {
+            const x = a.results[id];
+            return '<td class="num">' + (okEx(x) ? fmtPP2(x.meanPP) : '–') + '</td><td class="num">' + (okEx(x) && x.max3x3PP !== null ? fmtPP2(x.max3x3PP) : '–') + '</td>';
+          }).join('') + '</tr>';
       }).join('');
 
       const pooledRow = '<tr class="pooled"><th scope="row">Pooled (n = ' + pooled.n + ')</th><td></td><td></td><td></td><td></td>' +
         '<td class="num">' + (pf && pf.medianFiciMin !== null ? 'median ' + (pf.anyBound ? '≤ ' : '') + fmtFici(pf.medianFiciMin) +
           '<br><span class="small">range ' + fmtFici(pf.min) + '–' + fmtFici(pf.max) + '</span>' : '–') + '</td><td></td>' +
         '<td>' + (pf && pf.class ? '<strong>' + esc(pf.class) + '</strong><br><span class="small">' + esc(pf.consistency) + '</span>' : '–') + '</td>' +
-        '<td class="num">' + (pb ? pm(pb.meanPP) : '–') + '</td><td class="num">' + (pb ? pm(pb.max3x3PP) : '–') + '</td>' +
-        '<td class="num">' + (ph ? pm(ph.meanPP) : '–') + '</td><td class="num">' + (ph ? pm(ph.max3x3PP) : '–') + '</td></tr>';
+        exIds.map((id) => {
+          const pr = pooled.methods[id];
+          return '<td class="num">' + (pr ? pm(pr.meanPP) : '–') + '</td><td class="num">' + (pr ? pm(pr.max3x3PP) : '–') + '</td>';
+        }).join('') + '</tr>';
+
+      // Meletiadis et al. 2010 replicate test on FICImin
+      const rt = pf && pf.replicateTest;
+      const callKey = !rt ? 'none' : rt.call === 'synergy' ? 'syn' : rt.call === 'antagonism' ? 'ant' : 'ind';
+      const repCard = '<section class="card"><div class="card-head"><h3>Replicate test on FICI<sub>min</sub></h3></div>' +
+        (!rt ? '<p class="muted">Needs at least 2 plates with a FICI<sub>min</sub>. The test is designed for 3 or more.</p>' :
+          '<div class="headline"><div class="hl-main"><span class="hl-label">Mean FICI<sub>min</sub>, 95% CI</span>' +
+            '<span class="hl-value hl-value-sm">' + (rt.anyBound ? '≤ ' : '') + fmtFici(rt.mean) + '</span>' +
+            '<span class="hl-where">' + fmtFici(rt.lo) + ' to ' + fmtFici(rt.hi) + ' (n = ' + rt.n + ', SD ' + rt.sd.toFixed(3) + ')</span></div>' +
+          '<div class="hl-side"><span class="hl-class hl-' + callKey + '">' + esc(rt.call.charAt(0).toUpperCase() + rt.call.slice(1)) + '</span>' +
+            (rt.fewerThan3 ? '<span class="hl-robust is-shaky">Only 2 plates: the interval is very wide</span>' : '') +
+            '<span class="hl-odds">Additive range 1–1.25</span></div></div>' +
+          '<p class="small muted">' + esc(rt.note) + ' Unlike the Odds cut-offs, this can tell a weak real interaction from noise, because it uses the spread between your repeats.</p>') +
+        '</section>';
 
       gv.innerHTML =
         '<div class="plate-head"><h2>' + esc(g.label) + '</h2></div>' +
@@ -1193,12 +1431,13 @@
         '<p class="muted small">All plates use the current settings: cut-off ' + Math.round(settings.cutoff * 100) + '%, ' +
           (settings.useT0 ? 't0 subtracted' : 'no t0 subtraction') + ', ' + (settings.useDrift ? 'drift subtracted' : 'no drift subtraction') +
           ', reference ' + (settings.reference === 'drugfree' ? 'drug-free well' : 'solvent-free mean') + '. Each plate is analysed at its own chosen read.</p>' +
+        (pf ? repCard : '') +
         '<section class="card"><div class="card-head"><h3>Per plate and pooled</h3><button type="button" id="exp-pooled" class="secondary">Pooled CSV</button></div>' +
           '<div class="table-scroll tall"><table class="group-table"><thead><tr>' +
             cols.map((c) => '<th scope="col"' + (c[1] ? ' class="num"' : '') + '>' + c[0] + '</th>').join('') +
           '</tr></thead><tbody>' + body + '</tbody><tfoot>' + pooledRow + '</tfoot></table></div>' +
-          '<p class="small muted">FICI: median FICI<sub>min</sub>, range and n, with the class taken from the median (Odds 2003). Bliss and HSA: mean ± SD of the per-plate scores, in percentage points. ' +
-            'FICI and Bliss/HSA can disagree on the same data.</p>' +
+          '<p class="small muted">FICI: median FICI<sub>min</sub>, range and n, with the class taken from the median (Odds 2003). Excess scores: mean ± SD of the per-plate scores, in percentage points. ' +
+            'FICI and the excess models can disagree on the same data.</p>' +
         '</section>' +
         '<div id="group-heatmaps"></div>';
 
@@ -1210,9 +1449,10 @@
         selectPlate(plates.find((p) => p.id === b.dataset.plate));
       }));
 
-      // well-by-well averaged excess heatmaps (identical concentrations only)
+      // well-by-well averaged excess heatmaps (identical concentrations only), with replicate significance
       const hm = $('group-heatmaps');
-      [['bliss', pb], ['hsa', ph]].forEach(([id, pr]) => {
+      exIds.forEach((id) => {
+        const pr = pooled.methods[id];
         if (!pr) return;
         const card = document.createElement('section');
         card.className = 'card';
@@ -1220,6 +1460,15 @@
         card.innerHTML = '<h3>' + esc(m.label) + ': mean of ' + pr.n + ' plate' + (pr.n === 1 ? '' : 's') + '</h3>';
         hm.appendChild(card);
         if (!pr.avgExcess) { card.insertAdjacentHTML('beforeend', '<p class="muted">' + esc(pr.avgReason) + '</p>'); return; }
+        const sig = pr.significance;
+        if (sig) {
+          card.insertAdjacentHTML('beforeend', '<dl class="summary">' +
+            '<div><dt>ΣSYN (wells significantly above 0)</dt><dd><strong>' + fmtPP2(sig.sumSynPP) + ' pp</strong><br><span class="small">' + sig.nSyn + ' of ' + sig.nWells + ' wells</span></dd></div>' +
+            '<div><dt>ΣANT (wells significantly below 0)</dt><dd><strong>' + fmtPP2(sig.sumAntPP) + ' pp</strong><br><span class="small">' + sig.nAnt + ' of ' + sig.nWells + ' wells</span></dd></div>' +
+            '</dl>');
+        } else {
+          card.insertAdjacentHTML('beforeend', '<p class="small muted">Significance needs at least 2 plates.</p>');
+        }
         const layout = currentLayout(members[0]);
         const EX = pr.avgExcess;
         const wrap = document.createElement('div');
@@ -1229,12 +1478,24 @@
           a: { layout }, pair: pair, rows: range(layout.nRows, 1), cols: range(layout.nCols, 1),
           label: m.label + ', mean over plates, in percentage points',
           cell: (r, c) => Object.assign(excessColour(EX[r - 1][c - 1] * 100), { value: fmtPP(EX[r - 1][c - 1] * 100) }),
-          info: (r, c) => '<strong>' + L.matrixWellId(layout, r, c) + '</strong><br>' +
-            esc(pair.A.name) + ' ' + layout.A[c] + ' ' + esc(pair.A.unit) + ', ' + esc(pair.B.name) + ' ' + layout.B[r] + ' ' + esc(pair.B.unit) +
-            '<br>Mean excess ' + fmtPP(EX[r - 1][c - 1] * 100) + ' pp over ' + pr.n + ' plate' + (pr.n === 1 ? '' : 's'),
+          info: (r, c) => {
+            const cs = sig && sig.cells[r - 1][c - 1];
+            return '<strong>' + L.matrixWellId(layout, r, c) + '</strong><br>' +
+              esc(pair.A.name) + ' ' + layout.A[c] + ' ' + esc(pair.A.unit) + ', ' + esc(pair.B.name) + ' ' + layout.B[r] + ' ' + esc(pair.B.unit) +
+              '<br>Mean excess ' + fmtPP(EX[r - 1][c - 1] * 100) + ' pp over ' + pr.n + ' plate' + (pr.n === 1 ? '' : 's') +
+              (cs && cs.loPP !== undefined ? '<br>95% CI ' + fmtPP(cs.loPP) + ' to ' + fmtPP(cs.hiPP) + ' pp' + (cs.sig ? ' <strong>(significant)</strong>' : ' (not significant)') : '');
+          },
+          overlay: (svg, gm) => {
+            if (!sig) return;
+            sig.cells.forEach((row, i) => row.forEach((cs, j) => {
+              if (cs.sig) svg.appendChild(el('rect', { x: gm.x(j + 1) + 2.5, y: gm.y(i + 1) + 2.5, width: CELL - 5, height: CELL - 5, class: 'sig-well' }));
+            }));
+          },
         }));
         addHeatmapTools(wrap, X.safeName(g.label) + '_' + id + '_mean_heatmap', [g.label, m.label + ' (pp), mean of ' + pr.n + ' plates']);
-        card.insertAdjacentHTML('beforeend', '<p class="small muted">Diverging scale, grey at 0, saturating at ±' + EXCESS_SCALE_PP + ' pp. ' + esc(m.NOTE) + '</p>');
+        card.insertAdjacentHTML('beforeend', '<p class="small muted">Diverging scale, grey at 0, saturating at ±' + EXCESS_SCALE_PP + ' pp. ' +
+          (sig ? 'Outlined wells: the 95% CI across plates excludes 0 (Meletiadis et al. 2022 response-surface approach; same as a one-sample t-test at p &lt; 0.05). ' : '') +
+          esc(m.NOTE) + '</p>');
       });
     }
 
@@ -1242,12 +1503,13 @@
     // Light theme for exported figures: the page's CSS (and its dark mode) does not travel with the file.
     const EXPORT_CSS =
       'text{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}' +
-      '.tick{font-size:11px;fill:#5a6573}.axis-title{font-size:12px;font-weight:600;fill:#17202a}' +
+      '.tick{font-size:11px;fill:#5b6870}.axis-title{font-size:12px;font-weight:600;fill:#1f2a30}' +
       '.cell-val{font-size:12px}.gridlines line{stroke:#ffffff;stroke-width:1}' +
       '.boundary{fill:none;stroke:#111111;stroke-width:3;stroke-linecap:square}' +
-      '.fici-min{fill:none;stroke:#d4500b;stroke-width:3;stroke-dasharray:6 3}' +
+      '.fici-min{fill:none;stroke:#c26a1e;stroke-width:3;stroke-dasharray:6 3}' +
       '.window{fill:none;stroke:#111111;stroke-width:3;stroke-dasharray:2 3}' +
-      '.caption{font-size:13px;font-weight:600;fill:#17202a}.caption-sub{font-weight:400;fill:#5a6573;font-size:12px}';
+      '.sig-well{fill:none;stroke:#111111;stroke-width:2.5}' +
+      '.caption{font-size:13px;font-weight:600;fill:#1f2a30}.caption-sub{font-weight:400;fill:#5b6870;font-size:12px}';
 
     function addHeatmapTools(wrap, baseNameArg, captionArg) {
       let baseName = '';

@@ -23,7 +23,7 @@ test('grouping: same drug pair and concentration lists group; different ones do 
   const groups = Pool.groupPlates(plates, getLayout);
   assert.deepEqual(groups.map((g) => g.plateIds), [['a', 'c'], ['b'], ['d']]);
   assert.ok(groups.every((g) => g.sameConcs && !g.custom));
-  assert.match(groups[0].label, /^CF \+ CLZ · 10×8/);
+  assert.match(groups[0].label, /^CF \+ CLZ, 10×8/);
 });
 
 test('grouping: drug names match case-insensitively; a different name splits the group', () => {

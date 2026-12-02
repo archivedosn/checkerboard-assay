@@ -14,7 +14,7 @@ A browser-based tool that takes **raw Tecan Spark plate-reader exports** from tw
 - Spark .xlsx import (single reads and kinetic runs) plus a paste-a-grid fallback.
 - Multiple plates per session; layout presets and a layout editor.
 - Background correction: initial-read subtraction plus per-row cell-free drift subtraction.
-- Methods: **MIC + FICI** (adjustable inhibition cut-off), **Bliss excess**, **HSA excess**.
+- Methods: **MIC + FICI** (adjustable inhibition cut-off), **Bliss excess**, **HSA excess**, **Loewe excess**, **growth-curve AUC**.
 - Robustness panel, repeat pooling, CSV/PNG/SVG export, session export/import.
 
 **Not in v1, but the architecture must allow adding them as plug-in methods (section 3.2):**
@@ -203,6 +203,17 @@ excess = E[r][c] − E_exp                   for r ≥ 1, c ≥ 1
 ### 8.3 HSA excess
 Same as 8.2 with `E_exp = max(E_A, E_B)`.
 
+### 8.4 Loewe excess (added 2026-11-30)
+- Fit each drug alone (row 0 for A, column 0 for B) with `E(d) = Emax·d^h / (d^h + m^h)` on `E = 1 − clip(g, 0, 1)`, by least squares (Nelder–Mead, several starts; `0.2 ≤ h ≤ 10`, `0 ≤ Emax ≤ 1`).
+- Loewe-expected E for a combination well solves `dA/D_A(E) + dB/D_B(E) = 1` with `D(E) = m·(E/(Emax − E))^(1/h)` (∞ when `E ≥ Emax`), by bisection. Excess = observed − expected, summarised as in 8.2.
+- Flag a fit when Emax < 50%, EC50 is outside the tested doses, or R² < 0.8. A drug combined with itself must give zero excess (test).
+- Sources: Foucquier & Guedj 2015; Meletiadis et al. 2022; SynergyFinder 3.0.
+
+### 8.5 Growth-curve AUC (added 2026-11-30)
+- Area under each matrix well's corrected dOD curve from t0 to the analysis read (trapezoid over every read and kinetic cycle), divided by the reference well's area.
+- Bliss excess (8.2) on `E = 1 − clip(relAUC, 0, 1)`. Needs t0 plus at least two later reads; warn below 6 reads.
+- Source: concept map ref. 6 (Augostine & Avery 2022) and the meeting note on delayed growth.
+
 ---
 
 ## 9. Acceptance tests (must pass before UI work is considered done)
@@ -226,6 +237,8 @@ Run the oracle: `python3 reference_analysis.py <data_dir>`.
   - **FICI:** median FICImin, range, n, and a consistency count such as "synergy on 2 of 3 plates". The class is taken from the median.
   - **Bliss/HSA:** mean ± SD of the per-plate summary scores. Average the excess heatmaps well by well only when the concentrations are identical.
 - Always show n. With n < 3, show "Fewer than 3 independent repeats."
+- **FICI replicate test** (Meletiadis et al. 2010): mean FICImin with a two-sided 95% t confidence interval over the plates (n ≥ 2). Synergy if the CI upper limit is below 1, antagonism if the lower limit is above 1.25, otherwise "no interaction shown".
+- **Excess significance** (Bliss, HSA, Loewe, AUC; identical concentrations only): per well, the 95% t CI of the excess over plates; a well is significant when the CI excludes 0. ΣSYN / ΣANT sum the mean excess of the significant positive / negative wells (Meletiadis et al. 2022 response-surface approach).
 
 ---
 
