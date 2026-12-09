@@ -52,14 +52,15 @@ test('max 3×3 is the best window mean and reports its position', () => {
   H.assertClose(assert, res.mean, 9 / 16, 1e-12, 'mean');
 });
 
-test('registry: both register; notes say there is no threshold; CSV rows', () => {
+test('registry: both register; notes give the threshold convention; CSV rows', () => {
   assert.equal(registry.get('bliss'), Bliss);
   assert.equal(registry.get('hsa'), HSA);
-  assert.equal(Bliss.NOTE, 'Bliss has no agreed cut-off; FICI and Bliss can disagree on the same data.');
+  assert.equal(Bliss.NOTE, 'Bliss has no agreed statistical cut-off; the call uses the SynergyFinder ±10 pp convention. FICI and Bliss can disagree on the same data.');
   // 4×4 matrix -> 3×3 combination wells; HSA excess 0.4 everywhere (see the hand-worked case above)
   const frac = Array.from({ length: 4 }, (_, r) => Array.from({ length: 4 }, (_, c) =>
     (r === 0 && c === 0) ? 1 : r === 0 ? 0.6 : c === 0 ? 0.5 : 0.1));
   const csv = HSA.toCSV(HSA.run({ frac }));
   assert.match(csv, /^hsa,mean_excess_pp,40,,$/m);
+  assert.match(csv, /^hsa,class,synergy,,threshold=\+-10pp$/m); // 40 pp > +10
   assert.equal(csv.split('\n').filter((l) => l.includes('excess_pp_r')).length, 3 * 3);
 });

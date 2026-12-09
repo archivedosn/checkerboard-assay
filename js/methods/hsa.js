@@ -24,7 +24,7 @@
     id: 'hsa',
     label: 'HSA excess',
     expected: function (ea, eb) { return Math.max(ea, eb); },
-    note: 'HSA has no agreed cut-off; FICI and HSA can disagree on the same data.',
+    note: 'HSA has no agreed statistical cut-off; the call uses the SynergyFinder ±10 pp convention. FICI and HSA can disagree on the same data.',
   });
   registry.register(mod);
   return mod;

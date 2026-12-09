@@ -29,7 +29,7 @@
 
   var MIN_POINTS = 3; // t0 + at least two later reads
   var NOTE = 'Area under each well\'s growth curve from t0 to the analysis read, as a share of the reference well\'s area. ' +
-    'Bliss excess is then applied to these shares. No agreed synergy cut-off.';
+    'Bliss excess is then applied to these shares. The call uses the SynergyFinder ±10 pp convention, not a statistical test.';
   var SPARSE = 'Fewer than 6 reads: the area is a coarse straight-line estimate between reads.';
 
   function trapz(ts, ys) {
@@ -65,6 +65,7 @@
       excess: an.excess, mean: an.mean, max3x3: an.max3x3, max3x3At: an.max3x3At,
       meanPP: an.mean === null ? null : an.mean * 100,
       max3x3PP: an.max3x3 === null ? null : an.max3x3 * 100,
+      class: bliss.excessClass(an.mean === null ? null : an.mean * 100),
       note: NOTE,
     };
   }
@@ -77,6 +78,7 @@
     add('reference_auc_od_h', res.refAuc, span);
     add('bliss_on_auc_mean_excess_pp', res.meanPP, span);
     add('bliss_on_auc_max_3x3_pp', res.max3x3PP, span);
+    add('class', res.class, span + ';threshold=+-' + bliss.EXCESS_THRESHOLD_PP + 'pp');
     res.relAuc.forEach(function (row, r) {
       row.forEach(function (x, c) { add('rel_auc_pct_r' + r + '_c' + c, x * 100, span); });
     });

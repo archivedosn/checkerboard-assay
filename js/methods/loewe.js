@@ -29,7 +29,7 @@
   var bliss = need('methods/bliss', './bliss.js');
 
   var H_MIN = 0.2, H_MAX = 10;
-  var NOTE = 'Loewe has no agreed cut-off. It depends on how well the single-drug curves fit; check the fit table.';
+  var NOTE = 'Loewe has no agreed statistical cut-off; the call uses the SynergyFinder ±10 pp convention. It depends on how well the single-drug curves fit; check the fit table.';
 
   function clip01(x) { return x < 0 ? 0 : (x > 1 ? 1 : x); }
 
@@ -160,6 +160,7 @@
       meanPP: an.mean === null ? null : an.mean * 100,
       max3x3PP: an.max3x3 === null ? null : an.max3x3 * 100,
       shaky: fA.flags.length > 0 || fB.flags.length > 0,
+      class: bliss.excessClass(an.mean === null ? null : an.mean * 100),
       note: NOTE,
     };
   }
@@ -173,6 +174,7 @@
       if (f.flags.length) add('fit_' + k + '_flags', f.flags.join('; '));
     });
     add('mean_excess_pp', res.meanPP);
+    add('class', res.class, 'threshold=+-' + bliss.EXCESS_THRESHOLD_PP + 'pp');
     add('max_3x3_mean_excess_pp', res.max3x3PP);
     res.excess.forEach(function (row, i) {
       row.forEach(function (x, j) { add('excess_pp_r' + (i + 1) + '_c' + (j + 1), x * 100); });

@@ -969,6 +969,7 @@
       const a = analyse();
       if (a.empty) { el.innerHTML = '<p class="muted">' + esc(a.empty) + '</p>'; return; }
       renderWarnings(el, a);
+      renderComparison(el, a);
       const ids = Object.keys(a.results);
       if (!ids.length) { el.insertAdjacentHTML('beforeend', '<p class="muted">Choose at least one method.</p>'); return; }
       ids.forEach((id) => {
@@ -982,6 +983,39 @@
 
     function renderGeneric(card, res, a, id) {
       card.innerHTML = '<h3>' + esc(M.get(id).label) + '</h3><p class="muted">No display for this method yet.</p>';
+    }
+
+    // ---------------- how each analysis classes this plate
+    function renderComparison(el, a) {
+      const rows = [];
+      const f = a.results.fici;
+      if (f) {
+        rows.push({ name: 'FICI<sub>min</sub> (Odds 2003)', score: f.ficiMin ? (f.ficiMin.bound ? '≤ ' : '') + fmtFici(f.ficiMin.fici) : 'none',
+          rule: '≤ 0.5 synergy, &gt; 4 antagonism, at the ' + Math.round(f.cutoff * 100) + '% cut-off', cls: f.class, likely: false });
+      }
+      ['bliss', 'hsa', 'loewe', 'auc'].forEach((id) => {
+        const x = a.results[id];
+        if (!x) return;
+        if (x.unavailable) { rows.push({ name: esc(EXCESS_SHORT[id]), score: '–', rule: esc(x.unavailable), cls: null }); return; }
+        rows.push({ name: esc(EXCESS_SHORT[id]) + ' mean excess', score: fmtPP2(x.meanPP) + ' pp' + (nearThreshold(x.meanPP) ? ' <span class="small fragile">near threshold</span>' : ''),
+          rule: '±' + BL.EXCESS_THRESHOLD_PP + ' pp (SynergyFinder)' + (id === 'loewe' && x.shaky ? '; weak single-drug fit' : ''), cls: x.class, likely: true });
+      });
+      if (rows.length < 2) return;
+      const calls = rows.map((r) => r.cls).filter(Boolean);
+      const uniq = [...new Set(calls)];
+      const verdict = !calls.length ? 'No analysis gave a call.'
+        : uniq.length === 1 ? 'All ' + calls.length + ' analyses with a call agree: <strong>' + esc(uniq[0]) + '</strong>.'
+          : 'The analyses disagree: ' + uniq.map((u) => '<strong>' + esc(u) + '</strong> (' + calls.filter((c) => c === u).length + ')').join(', ') + '.';
+      const box = document.createElement('section');
+      box.className = 'card compare';
+      box.setAttribute('aria-labelledby', 'h-compare');
+      box.innerHTML = '<header class="card-head"><h3 id="h-compare">How each analysis classes this plate</h3><span class="small muted">' + a.hours.toFixed(1) + ' h read</span></header>' +
+        '<div class="table-scroll short"><table class="compare-table"><thead><tr><th scope="col">Analysis</th><th scope="col" class="num">Score</th><th scope="col">Rule</th><th scope="col">Call</th></tr></thead><tbody>' +
+        rows.map((r) => '<tr><th scope="row">' + r.name + '</th><td class="num">' + r.score + '</td><td class="small">' + r.rule + '</td><td>' + callBadge(r.cls, r.likely) + '</td></tr>').join('') +
+        '</tbody></table></div>' +
+        '<p class="small">' + verdict + ' FICI asks whether a combination reaches the cut-off at lower doses; the excess models ask whether inhibition across the whole matrix beats a model of no interaction ' +
+          '(Bliss: independent action; HSA: the better drug alone; Loewe: a drug combined with itself). They can disagree on the same data, and the read time and cut-off can change each call.</p>';
+      el.appendChild(box);
     }
 
     // ---------------- plate warnings box (SPEC 7)
@@ -1295,6 +1329,14 @@
         (f.flags.length ? '<span class="fit-flag">' + esc(f.flags.join('; ')) + '</span>' : '<span class="muted">ok</span>') + '</td></tr>';
     }
 
+    // ---------------- calls: the same three words for every method, so they can be compared
+    const BL = M.get('bliss');
+    const callKey = (cls) => (cls === 'synergy' ? 'syn' : cls === 'antagonism' ? 'ant' : cls === 'indifference' ? 'ind' : 'none');
+    const callText = (cls, likely) => (!cls ? 'No call' : (likely && cls !== 'indifference' ? 'Likely ' + cls : cls.charAt(0).toUpperCase() + cls.slice(1)));
+    const callBadge = (cls, likely) => '<span class="call call-' + callKey(cls) + '">' + esc(callText(cls, likely)) + '</span>';
+    const nearThreshold = (pp) => isFinite(pp) && Math.abs(Math.abs(pp) - BL.EXCESS_THRESHOLD_PP) < 2;
+    const EXCESS_SHORT = { bliss: 'Bliss', hsa: 'HSA', loewe: 'Loewe', auc: 'Bliss on AUC' };
+
     function renderExcess(card, res, a, id) {
       const l = a.layout, pair = a.pair, m = M.get(id);
       if (res.unavailable) {
@@ -1327,7 +1369,12 @@
           '<div><dt>Mean ' + excessName + ' (all combination wells)</dt><dd><strong>' + fmtPP2(res.meanPP) + ' pp</strong></dd></div>' +
           '<div><dt>Max 3×3 window mean</dt><dd><strong>' + (res.max3x3PP === null ? '–' : fmtPP2(res.max3x3PP) + ' pp') + '</strong>' +
             (win ? '<br><span class="small">' + winTxt + '</span>' : '<br><span class="small">Matrix too small for a 3×3 window.</span>') + '</dd></div>' +
-        '</dl>' + extra +
+        '</dl>' +
+        '<div class="call-line">' + callBadge(res.class, true) +
+          '<span class="small">Mean ' + excessName + ' ' + fmtPP2(res.meanPP) + ' pp. Rule: above +' + BL.EXCESS_THRESHOLD_PP + ' pp likely synergy, below −' + BL.EXCESS_THRESHOLD_PP +
+          ' pp likely antagonism, otherwise indifference (SynergyFinder convention, not a statistical test).' +
+          (nearThreshold(res.meanPP) ? ' <strong>Within 2 pp of the threshold, so this call is fragile.</strong>' : '') + '</span></div>' +
+        extra +
         '<div class="heatmap-wrap hm-excess"></div>' +
         '<div class="legend small">' +
           '<span class="legend-item"><span class="ramp" aria-hidden="true"></span></span>' +
@@ -1481,6 +1528,13 @@
         if (last && last.k === k) last.to = o.hours; else runs.push({ k: k, from: o.hours, to: o.hours });
       });
       const runTxt = runs.map((x) => '<strong>' + esc(x.k) + '</strong> ' + x.from.toFixed(1) + '–' + x.to.toFixed(1) + ' h').join(', ');
+      const bRuns = [];
+      res.overTime.forEach((o) => {
+        const k = o.blissClass ? callText(o.blissClass, true).toLowerCase() : 'no score';
+        const last = bRuns[bRuns.length - 1];
+        if (last && last.k === k) last.to = o.hours; else bRuns.push({ k: k, from: o.hours, to: o.hours });
+      });
+      const bRunTxt = bRuns.map((x) => '<strong>' + esc(x.k) + '</strong> ' + x.from.toFixed(1) + '–' + x.to.toFixed(1) + ' h').join(', ');
 
       card.innerHTML =
         '<header class="card-head"><h3>' + esc(m.label) + '</h3>' +
@@ -1497,6 +1551,8 @@
         '<h4 class="sub-h">How the call changes with read time</h4>' +
         '<p class="small">FICI class at ' + Math.round(res.cutoff * 100) + '% cut-off, read by read: ' + (runTxt || 'no reads after the reference reached ' + Math.round(res.minRefFrac * 100) + '% of its maximum') + '.' +
           (res.classChanges ? ' The class changes ' + res.classChanges + ' time' + (res.classChanges === 1 ? '' : 's') + ' during the run, so the endpoint you pick matters.' : '') + '</p>' +
+        (bRunTxt ? '<p class="small">Bliss call (±' + BL.EXCESS_THRESHOLD_PP + ' pp), read by read: ' + bRunTxt + '.' +
+          (res.blissClassChanges ? ' It changes ' + res.blissClassChanges + ' time' + (res.blissClassChanges === 1 ? '' : 's') + '.' : '') + '</p>' : '') +
         '<div class="cv-time"></div>' +
         '<p class="small muted">' + esc(res.note) + ' Reads before the reference reaches ' + Math.round(res.minRefFrac * 100) + '% of its maximum growth are left out of these two charts. ' +
           'Max rate: steepest ' + res.rateWindow + ' h straight-line rise. Detectable growth: ' + Math.round(res.detectFrac * 100) + '% of the reference\'s maximum dOD.</p>';
@@ -1608,11 +1664,11 @@
       if (ot.length >= 2) {
         const xs = ot.map((o) => o.hours);
         const bl = ot.map((o) => o.blissPP), fi = ot.map((o) => o.ficiMin);
-        const bAbs = Math.max(10, ...bl.filter((v) => v !== null).map(Math.abs));
+        const bAbs = Math.max(BL.EXCESS_THRESHOLD_PP * 1.5, ...bl.filter((v) => v !== null).map(Math.abs));
         const fMax = Math.max(1, ...fi.filter((v) => v !== null)) * 1.1;
         const c1 = lineChart({ w: 420, h: 220, xs: xs, xMin: 0, xMax: xMax, yMin: -bAbs * 1.1, yMax: bAbs * 1.1, series: [{ ys: bl, cls: 's-bliss', dots: true }],
           xLabel: 'Read used as endpoint (h)', yLabel: 'Bliss mean excess (pp)', label: 'Bliss mean excess at each read',
-          vlines: [{ x: a.hours, cls: 'v-tx' }], hlines: [{ y: 0, cls: 'h-zero' }] });
+          vlines: [{ x: a.hours, cls: 'v-tx' }], hlines: [{ y: 0, cls: 'h-zero' }, { y: BL.EXCESS_THRESHOLD_PP, cls: 'h-cut', label: 'synergy > +' + BL.EXCESS_THRESHOLD_PP }, { y: -BL.EXCESS_THRESHOLD_PP, cls: 'h-cut', label: 'antagonism < −' + BL.EXCESS_THRESHOLD_PP }] });
         const c2 = lineChart({ w: 420, h: 220, xs: xs, xMin: 0, xMax: xMax, yMin: 0, yMax: fMax, series: [{ ys: fi, cls: 's-fici', dots: true }],
           xLabel: 'Read used as endpoint (h)', yLabel: 'FICI min', label: 'FICI min at each read',
           vlines: [{ x: a.hours, cls: 'v-tx' }], hlines: [{ y: 0.5, cls: 'h-cut', label: 'synergy ≤ 0.5' }, { y: 4, cls: 'h-cut', label: 'antagonism > 4' }] });
@@ -1667,7 +1723,7 @@
           '<td>' + esc(f ? (f.class || 'none') : '–') + '</td>' +
           exIds.map((id) => {
             const x = a.results[id];
-            return '<td class="num">' + (okEx(x) ? fmtPP2(x.meanPP) : '–') + '</td><td class="num">' + (okEx(x) && x.max3x3PP !== null ? fmtPP2(x.max3x3PP) : '–') + '</td>';
+            return '<td class="num">' + (okEx(x) ? fmtPP2(x.meanPP) + '<br>' + callBadge(x.class, true) : '–') + '</td><td class="num">' + (okEx(x) && x.max3x3PP !== null ? fmtPP2(x.max3x3PP) : '–') + '</td>';
           }).join('') + '</tr>';
       }).join('');
 
@@ -1677,7 +1733,7 @@
         '<td>' + (pf && pf.class ? '<strong>' + esc(pf.class) + '</strong><br><span class="small">' + esc(pf.consistency) + '</span>' : '–') + '</td>' +
         exIds.map((id) => {
           const pr = pooled.methods[id];
-          return '<td class="num">' + (pr ? pm(pr.meanPP) : '–') + '</td><td class="num">' + (pr ? pm(pr.max3x3PP) : '–') + '</td>';
+          return '<td class="num">' + (pr ? pm(pr.meanPP) + '<br>' + callBadge(pr.class, true) : '–') + '</td><td class="num">' + (pr ? pm(pr.max3x3PP) : '–') + '</td>';
         }).join('') + '</tr>';
 
       // Meletiadis et al. 2010 replicate test on FICImin
@@ -1694,6 +1750,23 @@
           '<p class="small muted">' + esc(rt.note) + ' Unlike the Odds cut-offs, this can tell a weak real interaction from noise, because it uses the spread between your repeats.</p>') +
         '</section>';
 
+      const cmpRows = [];
+      if (pf && pf.class) cmpRows.push('<tr><th scope="row">FICI<sub>min</sub></th><td class="num">median ' + (pf.anyBound ? '≤ ' : '') + fmtFici(pf.medianFiciMin) + '</td><td>' + callBadge(pf.class, false) +
+        '</td><td>' + (rt ? callBadge(rt.call, false) + ' <span class="small muted">' + fmtFici(rt.lo) + ' to ' + fmtFici(rt.hi) + '</span>' : '<span class="muted">needs 2+ plates</span>') + '</td></tr>');
+      exIds.forEach((id) => {
+        const pr = pooled.methods[id];
+        if (!pr) return;
+        const rc = pr.replicate;
+        cmpRows.push('<tr><th scope="row">' + esc(EXCESS_SHORT[id]) + ' mean excess</th><td class="num">' + pm(pr.meanPP) + '</td><td>' + callBadge(pr.class, true) + '</td><td>' +
+          (rc ? callBadge(rc.class, false) + ' <span class="small muted">95% CI ' + fmtPP2(rc.lo) + ' to ' + fmtPP2(rc.hi) + ' pp</span>' : '<span class="muted">needs 2+ plates</span>') + '</td></tr>');
+      });
+      const cmpCard = cmpRows.length < 2 ? '' : '<section class="card compare"><div class="card-head"><h3>How each analysis classes the pooled plates</h3></div>' +
+        '<div class="table-scroll short"><table class="compare-table"><thead><tr><th scope="col">Analysis</th><th scope="col" class="num">Pooled score</th><th scope="col">Rule-of-thumb call</th><th scope="col">Replicate test</th></tr></thead><tbody>' +
+        cmpRows.join('') + '</tbody></table></div>' +
+        '<p class="small muted">Rule of thumb: FICI by the Odds cut-offs on the median; excess scores by the SynergyFinder ±' + BL.EXCESS_THRESHOLD_PP + ' pp convention on the mean. ' +
+          'Replicate test: synergy or antagonism only when the 95% confidence interval across plates lies wholly on one side (FICI: below 1 or above 1.25, Meletiadis et al. 2010; excess: above or below 0). ' +
+          'Otherwise no interaction is shown, which is reported here as indifference.</p></section>';
+
       gv.innerHTML =
         '<div class="plate-head"><h2>' + esc(g.label) + '</h2></div>' +
         '<p class="banner"><strong>n = ' + pooled.n + '</strong> plate' + (pooled.n === 1 ? '' : 's') + ' analysed' +
@@ -1703,7 +1776,7 @@
         '<p class="muted small">All plates use the current settings: cut-off ' + Math.round(settings.cutoff * 100) + '%, ' +
           (settings.useT0 ? 't0 subtracted' : 'no t0 subtraction') + ', ' + (settings.useDrift ? 'drift subtracted' : 'no drift subtraction') +
           ', reference ' + (settings.reference === 'drugfree' ? 'drug-free well' : 'solvent-free mean') + '. Each plate is analysed at its own chosen read.</p>' +
-        (pf ? repCard : '') +
+        (pf ? repCard : '') + cmpCard +
         '<section class="card"><div class="card-head"><h3>Per plate and pooled</h3><button type="button" id="exp-pooled" class="secondary">Pooled CSV</button></div>' +
           '<div class="table-scroll tall"><table class="group-table"><thead><tr>' +
             cols.map((c) => '<th scope="col"' + (c[1] ? ' class="num"' : '') + '>' + c[0] + '</th>').join('') +

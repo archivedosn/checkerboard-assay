@@ -134,14 +134,16 @@
       overTime.push({
         hours: ts[t],
         blissPP: bl.mean === null ? null : bl.mean * 100,
+        blissClass: bliss.excessClass(bl.mean === null ? null : bl.mean * 100),
         ficiMin: fa.ficiMin ? fa.ficiMin.fici : null,
         ficiBound: fa.ficiMin ? fa.ficiMin.bound : false,
         class: fa.class,
       });
     }
     var classes = overTime.map(function (o) { return o.class || 'none'; });
-    var changes = 0;
+    var changes = 0, blissChanges = 0;
     for (var k = 1; k < classes.length; k++) if (classes[k] !== classes[k - 1]) changes++;
+    for (var q = 1; q < overTime.length; q++) if (overTime[q].blissClass !== overTime[q - 1].blissClass) blissChanges++;
 
     var steps = [];
     for (var s = 1; s < ts.length; s++) steps.push(ts[s] - ts[s - 1]);
@@ -151,7 +153,7 @@
       method: 'curves',
       nReads: ts.length, span: ts[ts.length - 1] - ts[0], step: steps[Math.floor(steps.length / 2)],
       ref: ref, refMax: refMax, wells: wells,
-      overTime: overTime, classChanges: changes, cutoff: cutoff,
+      overTime: overTime, classChanges: changes, blissClassChanges: blissChanges, cutoff: cutoff,
       detectFrac: DETECT_FRAC, rateWindow: RATE_WINDOW_H, minRefFrac: MIN_REF_FRAC,
       note: NOTE,
     };
@@ -177,6 +179,7 @@
     res.overTime.forEach(function (o) {
       var h = 'hours=' + o.hours.toFixed(2);
       add('bliss_mean_excess_pp_at_read', o.blissPP, h);
+      add('bliss_class_at_read', o.blissClass, h + ';threshold=+-' + bliss.EXCESS_THRESHOLD_PP + 'pp');
       add('fici_min_at_read', o.ficiMin, h + ';cutoff=' + res.cutoff);
     });
     return rows.join('\n');

@@ -491,3 +491,18 @@ table.mini th, table.mini td { padding: 4px 10px; }
 .cv-time { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 8px 24px; }
 .cv-time figure { margin: 0; }
 @media (max-width: 699px) { .cv-detail-body { grid-template-columns: 1fr; } }
+
+/* ------------------------------------------------------------ calls and comparison */
+.call { display: inline-block; font-weight: 600; font-size: 0.875rem; padding: 1px 8px; border-radius: var(--r); border: 1px solid; white-space: nowrap; }
+.call-syn { color: var(--teal-dark); background: var(--tint); border-color: #b9d3d6; }
+.call-ind { color: var(--ink); background: var(--wash); border-color: var(--line-strong); }
+.call-ant { color: #8f332e; background: var(--error-bg); border-color: var(--error-line); }
+.call-none { color: var(--ink-2); background: var(--page); border-color: var(--line); font-weight: 500; }
+.call-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; margin: 4px 0 14px; }
+.call-line .call { font-size: 1rem; padding: 3px 12px; }
+.compare-table td, .compare-table th { white-space: normal; vertical-align: top; }
+.compare-table th[scope="row"] { font-weight: 600; white-space: nowrap; }
+.fragile { color: var(--warn); }
+.group-table .call { margin-top: 3px; font-size: 0.8rem; }
+.compare-table td.num { white-space: nowrap; }
+.compare-table .fragile { display: block; }

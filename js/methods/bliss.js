@@ -62,7 +62,29 @@
 
   function blissExpected(ea, eb) { return ea + eb - ea * eb; }
 
-  var NO_THRESHOLD = 'Bliss has no agreed cut-off; FICI and Bliss can disagree on the same data.';
+  /**
+   * Call from a mean excess score (percentage points), SynergyFinder convention (Ianevski, Giri & Aittokallio 2020):
+   * > +10 likely synergistic, −10 to +10 likely additive (indifference), < −10 likely antagonistic.
+   * A rule of thumb, not a statistical test. Same words as the Odds FICI classes so the methods can be compared.
+   */
+  var EXCESS_THRESHOLD_PP = 10;
+  var EXCESS_RULE = 'SynergyFinder convention: mean excess > +10 pp likely synergy, −10 to +10 indifference, < −10 likely antagonism';
+  function excessClass(pp) {
+    if (pp === null || pp === undefined || !isFinite(pp)) return null;
+    return pp > EXCESS_THRESHOLD_PP ? 'synergy' : (pp < -EXCESS_THRESHOLD_PP ? 'antagonism' : 'indifference');
+  }
+
+  /**
+   * Replicate call on per-plate mean excess scores (pp): synergy if the 95% t CI of the plate means lies wholly above 0,
+   * antagonism if wholly below 0, otherwise no interaction shown. Needs at least 2 plates.
+   */
+  function replicateCall(meansPP) {
+    var ci = registry.stats.ci95(meansPP);
+    if (!ci) return null;
+    return { class: ci.lo > 0 ? 'synergy' : (ci.hi < 0 ? 'antagonism' : 'indifference'), mean: ci.mean, lo: ci.lo, hi: ci.hi, n: ci.n };
+  }
+
+  var NO_THRESHOLD = 'Bliss has no agreed statistical cut-off; the call uses the SynergyFinder ±10 pp convention. FICI and Bliss can disagree on the same data.';
 
   /** Build a method module around an expected-inhibition model (shared with HSA). */
   function makeExcessMethod(opts) {
@@ -76,14 +98,16 @@
         max3x3At: an.max3x3At,
         meanPP: an.mean === null ? null : an.mean * 100,
         max3x3PP: an.max3x3 === null ? null : an.max3x3 * 100,
+        class: excessClass(an.mean === null ? null : an.mean * 100),
         note: opts.note,
       };
     }
 
     function toCSV(res) {
       var rows = [];
-      function add(metric, value) { rows.push(registry.csvRow([opts.id, metric, value, '', ''])); }
+      function add(metric, value) { rows.push(registry.csvRow([opts.id, metric, value, '', metric === 'class' ? 'threshold=+-' + EXCESS_THRESHOLD_PP + 'pp' : ''])); }
       add('mean_excess_pp', res.meanPP);
+      add('class', res.class, '');
       add('max_3x3_mean_excess_pp', res.max3x3PP);
       if (res.max3x3At) {
         add('max_3x3_window_r', res.max3x3At.r);
@@ -112,6 +136,8 @@
         avgExcess: null,
         avgReason: null,
         significance: null,
+        class: excessClass(S.mean(means)),
+        replicate: replicateCall(means),
       };
       var shapes = results.map(function (r) { return r.excess.length + 'x' + (r.excess[0] || []).length; });
       if (!(poolOpts && poolOpts.sameConcs)) out.avgReason = 'Concentrations differ between plates, so the heatmaps are not averaged.';
@@ -157,7 +183,12 @@
         [opts.id, 'pooled_max_3x3_pp_mean', p.max3x3PP.mean, '', s],
         [opts.id, 'pooled_max_3x3_pp_sd', p.max3x3PP.sd, '', s],
         [opts.id, 'pooled_n', p.n, '', s],
-      ].concat(p.significance ? [
+        [opts.id, 'pooled_class', p.class, '', s + ';threshold=+-' + EXCESS_THRESHOLD_PP + 'pp on mean'],
+      ].concat(p.replicate ? [
+        [opts.id, 'pooled_replicate_call', p.replicate.class, '', s + ';95% CI of plate means vs 0'],
+        [opts.id, 'pooled_mean_excess_ci_lo_pp', p.replicate.lo, '', s],
+        [opts.id, 'pooled_mean_excess_ci_hi_pp', p.replicate.hi, '', s],
+      ] : []).concat(p.significance ? [
         [opts.id, 'pooled_sum_SYN_pp', p.significance.sumSynPP, '', s + ';wells with 95% CI > 0'],
         [opts.id, 'pooled_sum_ANT_pp', p.significance.sumAntPP, '', s + ';wells with 95% CI < 0'],
         [opts.id, 'pooled_n_sig_syn_wells', p.significance.nSyn, '', s],
@@ -183,6 +214,10 @@
   mod.makeExcessMethod = makeExcessMethod;
   mod.genericExcessAnalysis = excessAnalysis;
   mod.blissExpected = blissExpected;
+  mod.excessClass = excessClass;
+  mod.replicateCall = replicateCall;
+  mod.EXCESS_THRESHOLD_PP = EXCESS_THRESHOLD_PP;
+  mod.EXCESS_RULE = EXCESS_RULE;
   registry.register(mod);
   return mod;
 });
